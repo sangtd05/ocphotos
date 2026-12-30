@@ -27,10 +27,10 @@ func fakeDrivesOpenCloud(t *testing.T) *httptest.Server {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": "user-1", "onPremisesSamAccountName": "admin"})
 		case r.URL.Path == "/graph/v1.0/me/drives":
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": []map[string]any{
-				{"id": "p1", "name": "Personal", "driveType": "personal",
-					"root": map[string]any{"webDavUrl": srv.URL + "/dav/spaces/p"}},
 				{"id": "k1", "name": "Familia", "driveType": "project",
 					"root": map[string]any{"webDavUrl": srv.URL + "/dav/spaces/k"}},
+				{"id": "p1", "name": "Personal", "driveType": "personal",
+					"root": map[string]any{"webDavUrl": srv.URL + "/dav/spaces/p"}},
 			}})
 		case r.Method == "PROPFIND":
 			var body string

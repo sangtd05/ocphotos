@@ -226,6 +226,12 @@ func (r *registry) resolveSpaces(ctx context.Context, sess *session, owner strin
 	if err != nil {
 		return nil, err
 	}
+	for i, d := range selected {
+		if d.DriveType == "personal" && i > 0 {
+			selected[0], selected[i] = selected[i], selected[0]
+			break
+		}
+	}
 	// The cached single webDavUrl is the personal one (or the first selected):
 	// the folders handler and the legacy single-space paths keep working.
 	personal := ""
