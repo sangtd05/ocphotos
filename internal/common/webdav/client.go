@@ -151,6 +151,14 @@ func statusErr(op, what, status string, code int) error {
 	return fmt.Errorf("%s %s: %s", op, what, status)
 }
 
+// AuthHeader returns the Authorization header value this client would send,
+// for callers that hand the URL to an external tool (ffprobe/ffmpeg).
+func (c *Client) AuthHeader() string {
+	req, _ := http.NewRequest(http.MethodGet, c.base, nil)
+	c.authorize(req)
+	return req.Header.Get("Authorization")
+}
+
 // FileURL resolves a DAV href (absolute server path) to a full URL.
 func (c *Client) FileURL(href string) string {
 	if strings.HasPrefix(href, "http://") || strings.HasPrefix(href, "https://") {

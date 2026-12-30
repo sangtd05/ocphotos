@@ -57,47 +57,45 @@
           </div>
         </div>
 
-        <section v-for="m in months" :key="m.key" class="photos-month">
-          <h2 class="photos-month-header">{{ m.label }}</h2>
-          <section v-for="day in m.days" :key="day.key" class="photos-day">
-            <h3 class="photos-day-header">
-              {{ formatDay(day.date) }} <span>{{ day.photos.length }}</span>
-            </h3>
-            <div class="photos-rows">
-              <div v-for="(row, ri) in dayRows(day.photos)" :key="ri" class="photos-row">
-                <!-- "Add to album" era un <span role="button"> DENTRO del botón de
-                     la celda: HTML inválido, sin tabindex y sin teclado, así que
-                     solo existía para el ratón. Ahora son dos botones hermanos
-                     dentro de la celda (issue #182). -->
-                <div
-                  v-for="it in row"
-                  :key="it.photo.id"
-                  class="photos-cell"
-                  :style="{ width: it.width + 'px', height: it.height + 'px' }"
-                >
-                  <button class="photos-item" @click="openViewer(day.photos, it.photo)">
-                    <photo-thumb
-                      :photo="it.photo"
-                      :src="thumbSrc(it.photo)"
-                      :alt="it.photo.name"
-                      @visible="loadThumb"
-                    />
-                  </button>
-                  <span v-if="it.photo.isVideo" class="photos-video-badge">▶</span>
-                  <span v-else-if="it.photo.liveVideoId" class="photos-video-badge photos-live-badge">LIVE</span>
-                  <button
-                    class="photos-add"
-                    :title="$gettext('Add to album')"
-                    :aria-label="$gettext('Add to album')"
-                    @click="albumFor = it.photo"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
+        <div class="photos-rows">
+          <div
+            v-for="(row, ri) in timelineRows"
+            :key="ri"
+            class="photos-row"
+            :class="{ 'has-label': row.hasLabel }"
+          >
+            <div
+              v-for="it in row.items"
+              :key="it.photo.id"
+              class="photos-cell"
+              :style="{ width: it.width + 'px', height: it.height + 'px' }"
+            >
+              <span
+                v-if="it.label"
+                class="photos-day-header"
+                v-text="it.label"
+              />
+              <button class="photos-item" @click="openViewer(row.photos, it.photo)">
+                <photo-thumb
+                  :photo="it.photo"
+                  :src="thumbSrc(it.photo)"
+                  :alt="it.photo.name"
+                  @visible="loadThumb"
+                />
+              </button>
+              <span v-if="it.photo.isVideo" class="photos-video-badge">▶</span>
+              <span v-else-if="it.photo.liveVideoId" class="photos-video-badge photos-live-badge">LIVE</span>
+              <button
+                class="photos-add"
+                :title="$gettext('Add to album')"
+                :aria-label="$gettext('Add to album')"
+                @click="albumFor = it.photo"
+              >
+                +
+              </button>
             </div>
-          </section>
-        </section>
+          </div>
+        </div>
         <div ref="sentinel" class="photos-sentinel" />
       </div>
 
@@ -325,7 +323,26 @@ export default defineComponent({
       return rows
     }
 
-    const dayRows = (list: Photo[]) => layoutRows(list)
+    const timelineRows = computed(() => {
+      const list: Photo[] = []
+      for (const m of months.value) for (const d of m.days) for (const p of d.photos) list.push(p)
+      const rows = layoutRows(list)
+      let prevKey = ''
+      return rows.map((items) => {
+        let hasLabel = false
+        const annotated = items.map((it) => {
+          const d = photoLocalDate(it.photo)
+          const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`
+          if (key !== prevKey) {
+            prevKey = key
+            hasLabel = true
+            return { ...it, label: formatDayLabel(d) }
+          }
+          return { ...it, label: '' }
+        })
+        return { items: annotated, hasLabel, photos: items.map((it) => it.photo) }
+      })
+    })
 
     const thumbSrc = (p: Photo) => previews.value[`${p.id}|400`] ?? ''
 
@@ -345,14 +362,23 @@ export default defineComponent({
       viewerIndex.value = list.indexOf(p)
     }
 
-    const formatDay = (d: Date) =>
-      new Intl.DateTimeFormat(navigator.language || 'en', {
-        weekday: 'long',
+    const formatDayLabel = (d: Date) => {
+      const now = new Date()
+      const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+      const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+      const diffDays = Math.round((today - day) / 86400000)
+      const locale = navigator.language || 'en'
+      if (diffDays >= 0 && diffDays < 7) {
+        return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(d)
+      }
+      return new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        month: 'short',
         day: 'numeric',
-        month: 'long',
-        year: 'numeric',
+        year: d.getUTCFullYear() === now.getUTCFullYear() ? undefined : 'numeric',
         timeZone: 'UTC'
       }).format(d)
+    }
 
     const monthName = (m: number) =>
       new Intl.DateTimeFormat(navigator.language || 'en', {
@@ -427,6 +453,7 @@ export default defineComponent({
       loading,
       error,
       months,
+      timelineRows,
       years,
       railYears,
       topYear,
@@ -441,7 +468,6 @@ export default defineComponent({
       viewerList,
       viewerIndex,
       openViewer,
-      formatDay,
       monthName,
       loadThumb,
       jumpTo,
@@ -449,7 +475,6 @@ export default defineComponent({
       jumpToMonth,
       toggleYear,
       openYear,
-      dayRows,
       rescan,
       retry,
       thumbSrc,
@@ -600,35 +625,6 @@ export default defineComponent({
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
 }
 
-.photos-month-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin: 0;
-  padding: 10px 4px 6px;
-  font-size: 1rem;
-  font-weight: 700;
-  text-transform: capitalize;
-  background: var(--oc-role-surface, #fff);
-}
-.photos-day-header {
-  position: sticky;
-  top: 36px;
-  z-index: 1;
-  margin: 0;
-  padding: 6px 0;
-  font-size: 0.8rem;
-  font-weight: 500;
-  text-transform: none;
-  background: var(--oc-role-surface, #fff);
-}
-.photos-day-header::first-letter {
-  text-transform: uppercase;
-}
-.photos-day-header span {
-  color: var(--oc-role-on-surface-variant, #40484c);
-  margin-left: 0.5em;
-}
 .photos-rows {
   display: flex;
   flex-direction: column;
@@ -638,12 +634,29 @@ export default defineComponent({
 .photos-row {
   display: flex;
   gap: 2px;
+  position: relative;
+}
+.photos-row.has-label {
+  padding-top: 28px;
+}
+.photos-day-header {
+  position: absolute;
+  top: -24px;
+  left: 0;
+  z-index: 2;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--oc-role-on-surface, #141413);
+  background: var(--oc-role-surface, transparent);
+  pointer-events: none;
 }
 .photos-cell {
   position: relative;
   flex: 0 0 auto;
   background: var(--oc-role-surface-container, #f6f8fa);
-  overflow: hidden;
+  overflow: visible;
 }
 .photos-item {
   display: block;

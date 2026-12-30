@@ -47,17 +47,6 @@ func TestRawPreviewPicksLargest(t *testing.T) {
 	}
 }
 
-func TestDecodeFallsBackToRawPreview(t *testing.T) {
-	raw := append([]byte("II*\x00\x08\x00\x00\x00"), sampleJPEG(t, 640, 480)...)
-	img, err := decode(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if img.Bounds().Dx() != 640 || img.Bounds().Dy() != 480 {
-		t.Fatalf("decoded %v", img.Bounds())
-	}
-}
-
 func TestThumbHashFromImage(t *testing.T) {
 	jpg := sampleJPEG(t, 320, 240)
 	img, err := jpeg.Decode(bytes.NewReader(jpg))

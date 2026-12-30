@@ -15,12 +15,15 @@ import (
 	_ "image/png"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/gen2brain/h265/heic"
 	"github.com/rwcarlsen/goexif/exif"
 	"github.com/sangtd05/ocphotos/internal/common/webdav"
+	"github.com/sangtd05/ocphotos/internal/photos/media"
 	"github.com/sangtd05/ocphotos/internal/photos/store"
 	"github.com/sangtd05/ocphotos/internal/photos/thumb"
 	_ "golang.org/x/image/webp"
@@ -84,6 +87,9 @@ func (w *Worker) Run(ctx context.Context, owner string, dav *webdav.Client) erro
 }
 
 func (w *Worker) processOne(ctx context.Context, dav *webdav.Client, id int64, href string) error {
+	if webdav.DefaultOptions().IsVideo(href) {
+		return w.processVideo(ctx, dav, id, href)
+	}
 	if thumb.IsRawExt(href) {
 		return w.processRaw(ctx, dav, id, href)
 	}
@@ -107,6 +113,38 @@ func (w *Worker) processOne(ctx context.Context, dav *webdav.Client, id int64, h
 	parseExif(x, &res)
 	fillDims(&res, data)
 	return w.store.SaveExif(ctx, id, res)
+}
+
+// processVideo reads dimensions (and rotation) with ffprobe over HTTP so the
+// timeline can lay video thumbnails out with their real aspect ratio.
+func (w *Worker) processVideo(ctx context.Context, dav *webdav.Client, id int64, href string) error {
+	rc, _, err := dav.Download(ctx, href)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rc.Close() }()
+	tmp, err := os.CreateTemp("", "probe-*"+filepath.Ext(href))
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer func() { _ = os.Remove(name) }()
+	if _, err := io.Copy(tmp, io.LimitReader(rc, 4<<30)); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	p, err := media.ProbeURL(ctx, name, "")
+	if err != nil {
+		return err
+	}
+	wid, hei, ok := p.Dims()
+	if !ok {
+		return w.store.SaveExif(ctx, id, store.ExifResult{})
+	}
+	return w.store.SaveExif(ctx, id, store.ExifResult{Width: wid, Height: hei})
 }
 
 // decodeExif returns the parsed EXIF and the prefix it was parsed from (for

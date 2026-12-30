@@ -233,9 +233,9 @@ func TestCacheKeyVersion(t *testing.T) {
 	}
 	// Deliberately pinned to a literal: a change to how a thumbnail is produced
 	// has to be paired with a bump here, and failing this test is the reminder.
-	// v3 fills the canvas with white, so the v2 entries (transparency on black)
-	// must not be served.
-	if cacheVersion != "v3" {
+	// v4 switches generation to the PhotoView ImageMagick/FFmpeg workers, so
+	// entries produced by the previous decoder must not be served.
+	if cacheVersion != "v4" {
 		t.Errorf("cacheVersion = %q: bumping it is what invalidates the old thumbnails", cacheVersion)
 	}
 	if len(key) != 44 { // sha1 hex + ".jpg"

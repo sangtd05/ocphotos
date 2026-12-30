@@ -73,6 +73,8 @@
         autoplay
         playsinline
         class="viewer-media"
+        @error="onVideoError"
+        @canplay="clearVideoError"
       />
       <video
         v-else-if="livePlaying && liveUrl"
@@ -272,8 +274,32 @@ export default defineComponent({
       await nextTick()
       const el = videoEl.value
       if (!el) return
-      const url = await videoUrl(p)
-      if (current.value === p && url) el.src = url
+      clearVideoError()
+      try {
+        const url = await videoUrl(p)
+        if (!url) throw new Error($gettext('the server did not return a URL'))
+        if (current.value === p) el.src = url
+      } catch (e) {
+        report($gettext('Could not play the video'), e)
+      }
+    }
+
+    const clearVideoError = () => {
+      if (notice.value?.startsWith($gettext('Could not play the video'))) notice.value = null
+    }
+
+    const onVideoError = () => {
+      const el = videoEl.value
+      if (!el?.getAttribute('src')) return
+      const code = el.error?.code
+      const reasons: Record<number, string> = {
+        1: $gettext('loading was aborted'),
+        2: $gettext('network error'),
+        3: $gettext('decode error'),
+        4: $gettext('unsupported format')
+      }
+      const why = (code && reasons[code]) || $gettext('unknown error')
+      notice.value = `${$gettext('Could not play the video')}: ${why}`
     }
 
     watch(
@@ -365,6 +391,8 @@ export default defineComponent({
       current,
       src,
       videoEl,
+      onVideoError,
+      clearVideoError,
       caption,
       download,
       onFavorite,

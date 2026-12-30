@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -14,8 +13,11 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/sangtd05/ocphotos/internal/common/webdav"
+	"github.com/sangtd05/ocphotos/internal/photos/engine"
+	"github.com/sangtd05/ocphotos/internal/photos/media"
 	"github.com/sangtd05/ocphotos/internal/photos/store"
 )
 
@@ -59,7 +61,7 @@ func (s *Server) transcodeDir() string {
 }
 
 func (s *Server) videoCacheKey(a store.Asset) string {
-	h := sha1.Sum([]byte("v1|" + a.Path + "|" + etagFor(a)))
+	h := sha1.Sum([]byte("v2|" + a.Path + "|" + etagFor(a)))
 	return hex.EncodeToString(h[:])
 }
 
@@ -98,6 +100,9 @@ func (s *Server) videoDecision(ctx context.Context, dav *webdav.Client, a store.
 }
 
 func (s *Server) probePlayable(ctx context.Context, dav *webdav.Client, a store.Asset) bool {
+	if p, err := media.ProbeURL(ctx, dav.FileURL(a.Path), dav.AuthHeader()); err == nil {
+		return p.Playable()
+	}
 	ext := strings.ToLower(path.Ext(a.Path))
 	probe, err := os.CreateTemp(s.transcodeDir(), "probe-*"+ext)
 	if err != nil {
@@ -184,19 +189,9 @@ func (s *Server) transcodeOnce(ctx context.Context, dav *webdav.Client, a store.
 	}
 	defer func() { _ = os.Remove(inPath) }()
 
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-		"-i", inPath,
-		"-map", "0:v:0", "-map", "0:a:0?",
-		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-		"-vf", "scale='min(1920,iw)':-2",
-		"-c:a", "aac", "-b:a", "128k",
-		"-movflags", "+faststart",
-		tmpOut)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := engine.Ffmpeg.EncodeMp4(inPath, tmpOut); err != nil {
 		_ = os.Remove(tmpOut)
-		return fmt.Errorf("ffmpeg: %w: %s", err, strings.TrimSpace(stderr.String()))
+		return err
 	}
 	if err := os.Rename(tmpOut, out); err != nil {
 		_ = os.Remove(tmpOut)
@@ -215,10 +210,29 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, dav *webdav.
 	if s.videoDecision(r.Context(), dav, a, key) {
 		return false
 	}
-	if err := s.transcodeOnce(r.Context(), dav, a, key, out); err != nil {
+	tctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
+	defer cancel()
+	if err := s.transcodeOnce(tctx, dav, a, key, out); err != nil {
 		s.log.Warn("transcode", "id", a.ID, "err", err)
 		return false
 	}
 	s.serveTranscoded(w, r, out)
 	return true
+}
+
+func videoContentType(ext, upstream string) string {
+	low := strings.ToLower(upstream)
+	if strings.HasPrefix(low, "video/") {
+		return upstream
+	}
+	switch strings.ToLower(ext) {
+	case ".mov":
+		return "video/quicktime"
+	case ".webm":
+		return "video/webm"
+	case ".3gp":
+		return "video/3gpp"
+	default:
+		return "video/mp4"
+	}
 }

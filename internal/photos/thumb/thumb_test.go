@@ -347,7 +347,8 @@ func TestGetBoundsConcurrentDecodes(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	var cur, peak int32
-	svc.decodeFn = func(data []byte) (image.Image, error) {
+	orig := svc.thumbFn
+	svc.thumbFn = func(inputPath, outputPath string, maxSize uint) error {
 		n := atomic.AddInt32(&cur, 1)
 		for {
 			p := atomic.LoadInt32(&peak)
@@ -357,7 +358,7 @@ func TestGetBoundsConcurrentDecodes(t *testing.T) {
 		}
 		time.Sleep(30 * time.Millisecond)
 		atomic.AddInt32(&cur, -1)
-		return decode(data)
+		return orig(inputPath, outputPath, maxSize)
 	}
 	dav := webdav.NewBearer(srv.URL, "tok")
 	var wg sync.WaitGroup
@@ -387,10 +388,11 @@ func TestGetHonoursContextWhileWaitingForDecodeSlot(t *testing.T) {
 	}
 	release := make(chan struct{})
 	started := make(chan struct{}, maxDecodeConcurrency)
-	svc.decodeFn = func(data []byte) (image.Image, error) {
+	orig := svc.thumbFn
+	svc.thumbFn = func(inputPath, outputPath string, maxSize uint) error {
 		started <- struct{}{}
 		<-release
-		return decode(data)
+		return orig(inputPath, outputPath, maxSize)
 	}
 	dav := webdav.NewBearer(srv.URL, "tok")
 	var wg sync.WaitGroup

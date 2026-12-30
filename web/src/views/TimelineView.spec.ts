@@ -176,7 +176,7 @@ describe('TimelineView', () => {
     expect(lib.startWatching).toHaveBeenCalledTimes(1)
   })
 
-  it('renders the month and day headers with the photo count', async () => {
+  it('renders a compact day label inline above the first photo of each day', async () => {
     const a = photo({ id: 1, name: 'a.jpg' })
     const b = photo({ id: 2, name: 'b.jpg' })
     const lib = makeLib({
@@ -186,10 +186,29 @@ describe('TimelineView', () => {
     const wrapper = mountView(lib)
     await flush()
 
-    expect(wrapper.find('.photos-month-header').text()).toBe('May 2024')
-    expect(wrapper.find('.photos-day-header').text()).toContain('2')
+    const labels = wrapper.findAll('.photos-day-header')
+    expect(labels).toHaveLength(1)
+    expect(labels[0].text()).toContain('2024')
     expect(wrapper.findAll('.photos-item')).toHaveLength(2)
     expect(wrapper.findAll('.photos-item img')[0].attributes('alt')).toBe('a.jpg')
+  })
+
+  it('flows rows across days and puts each day label above its first tile', async () => {
+    width = 916
+    const a = photo({ id: 1, takenAt: Date.UTC(2024, 4, 17, 10, 0, 0) / 1000, width: 2000, height: 3000 })
+    const b = photo({ id: 2, takenAt: Date.UTC(2024, 4, 16, 10, 0, 0) / 1000, width: 2000, height: 3000 })
+    const lib = makeLib({
+      photos: [a, b],
+      months: [
+        month('2024-05', 'May 2024', new Date(2024, 4, 17), [a]),
+        { key: '2024-05', label: 'May 2024', days: [{ key: '2024-05-d2', date: new Date(2024, 4, 16), photos: [b] }] }
+      ]
+    })
+    const wrapper = mountView(lib)
+    await flush()
+
+    expect(wrapper.findAll('.photos-row')).toHaveLength(1)
+    expect(wrapper.findAll('.photos-day-header')).toHaveLength(2)
   })
 
   it('shows the item count, in singular and plural', async () => {

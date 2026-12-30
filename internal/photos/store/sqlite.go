@@ -499,7 +499,7 @@ func (s *Store) SoftDeleteExceptPrefixes(ctx context.Context, owner string, pref
 // batches).
 func (s *Store) PendingExif(ctx context.Context, owner string, limit int) ([]Asset, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, path, media_type FROM assets WHERE owner = ? AND exif_done = 0 AND deleted_at IS NULL AND media_type='image' LIMIT ?`, owner, limit)
+		`SELECT id, path, media_type FROM assets WHERE owner = ? AND exif_done = 0 AND deleted_at IS NULL AND media_type IN ('image', 'video') LIMIT ?`, owner, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -542,7 +542,7 @@ func (s *Store) MarkExifDone(ctx context.Context, id int64) error {
 // returns how many rows were queued.
 func (s *Store) ResetExif(ctx context.Context, owner string) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE assets SET exif_done=0 WHERE owner=? AND deleted_at IS NULL AND media_type='image'`, owner)
+		`UPDATE assets SET exif_done=0 WHERE owner=? AND deleted_at IS NULL AND media_type IN ('image', 'video')`, owner)
 	if err != nil {
 		return 0, err
 	}

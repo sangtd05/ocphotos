@@ -1,0 +1,7 @@
+The MagickWand and FfmpegCli workers in this package are adapted from
+PhotoView (https://github.com/photoview/photoview), commit 96f239b, files
+api/scanner/media_encoding/executable_worker/magickwand.go,
+ffmpeg_cli.go and executable_worker.go.
+
+PhotoView is licensed under the GNU Affero General Public License v3.0.
+This repository (ocphotos) is also licensed under AGPL-3.0.

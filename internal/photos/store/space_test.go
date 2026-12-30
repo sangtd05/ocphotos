@@ -252,11 +252,11 @@ func TestResetExifAndMarkExifDone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResetExif: %v", err)
 	}
-	if n != 1 {
-		t.Errorf("queued = %d, want 1 (videos are not EXIF-processed)", n)
+	if n != 2 {
+		t.Errorf("queued = %d, want 2 (images and videos)", n)
 	}
 	pending, err := st.PendingExif(ctx, "alice", 10)
-	if err != nil || len(pending) != 1 {
+	if err != nil || len(pending) != 2 {
 		t.Fatalf("pending = %d, err=%v", len(pending), err)
 	}
 
