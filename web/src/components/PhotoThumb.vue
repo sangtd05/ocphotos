@@ -45,6 +45,7 @@ export default defineComponent({
   setup(props, { emit }) {
     const el = ref<HTMLElement | null>(null)
     const bgStyle = computed(() => {
+      if (props.src) return undefined
       const url = thumbhashDataUrl(props.photo?.thumbhash)
       return url ? { backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
     })

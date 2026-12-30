@@ -148,7 +148,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   usePhotoLibrary,
@@ -405,8 +405,27 @@ export default defineComponent({
 
     let ro: ResizeObserver | null = null
     let obs: IntersectionObserver | null = null
+    const measure = () => {
+      if (scrollEl.value) containerW.value = Math.max(0, scrollEl.value.clientWidth - 16)
+    }
+    watch(
+      scrollEl,
+      (el) => {
+        ro?.disconnect()
+        ro = null
+        if (!el) return
+        measure()
+        if (typeof ResizeObserver !== 'undefined') {
+          ro = new ResizeObserver(measure)
+          ro.observe(el)
+        }
+      },
+      { flush: 'post' }
+    )
     onMounted(async () => {
+      measure()
       await init()
+      measure()
       startWatching()
       try {
         spaces.value = await fetchSpaces()
@@ -423,14 +442,6 @@ export default defineComponent({
         otdPhotos.value = h.photos
       } catch {
         /* sin tira de highlights si falla */
-      }
-      const measure = () => {
-        if (scrollEl.value) containerW.value = Math.max(0, scrollEl.value.clientWidth - 16)
-      }
-      if (scrollEl.value) {
-        measure()
-        ro = new ResizeObserver(measure)
-        ro.observe(scrollEl.value)
       }
       obs = new IntersectionObserver(
         (entries) => {
