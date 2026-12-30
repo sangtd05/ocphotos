@@ -160,7 +160,7 @@ func (s *Store) OwnerSettings(ctx context.Context, owner string) (OwnerSettings,
 	var out OwnerSettings
 	var rootsJSON, ignoredJSON string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT scan_root, scan_roots, ignored_folders, last_scan_at FROM owner_settings WHERE owner = ?`, owner,
+		`SELECT COALESCE(scan_root, ''), COALESCE(scan_roots, ''), COALESCE(ignored_folders, ''), last_scan_at FROM owner_settings WHERE owner = ?`, owner,
 	).Scan(&out.ScanRoot, &rootsJSON, &ignoredJSON, &out.LastScanAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OwnerSettings{}, nil

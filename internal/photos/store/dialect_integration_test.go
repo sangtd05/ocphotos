@@ -188,6 +188,14 @@ func TestDialectStores(t *testing.T) {
 			if err != nil || len(page) != 1 {
 				t.Fatalf("after soft delete: %d err=%v", len(page), err)
 			}
+
+			if err := st.MarkScanned(ctx, "alice", time.Unix(1798612737, 0)); err != nil {
+				t.Fatalf("set last scan: %v", err)
+			}
+			gotSettings, err := st.OwnerSettings(ctx, "alice")
+			if err != nil || gotSettings.LastScanAt == nil || *gotSettings.LastScanAt != 1798612737 || len(gotSettings.ScanRoots) != 0 {
+				t.Fatalf("owner settings with NULL lists: %+v err=%v", gotSettings, err)
+			}
 		})
 	}
 }
