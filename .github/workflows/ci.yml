@@ -12,6 +12,30 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ocphotos
+          MYSQL_USER: photos
+          MYSQL_PASSWORD: photospw
+          MYSQL_ROOT_PASSWORD: rootpw
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uphotos -pphotospw"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ocphotos
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: photospw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -20,6 +44,9 @@ jobs:
       - run: go vet ./...
       - run: CGO_ENABLED=0 go build ./cmd/ocphotos
       - run: go test ./...
+        env:
+          OCPHOTOS_TEST_MYSQL: mysql://photos:photospw@127.0.0.1:3306/ocphotos
+          OCPHOTOS_TEST_POSTGRES: postgres://postgres:photospw@127.0.0.1:5432/ocphotos?sslmode=disable
 
   web:
     runs-on: ubuntu-latest
@@ -34,4 +61,5 @@ jobs:
       - run: |
           pnpm --dir web install --frozen-lockfile
           pnpm --dir web check:types
+          pnpm --dir web exec vitest run --maxWorkers=2
           pnpm --dir web build
