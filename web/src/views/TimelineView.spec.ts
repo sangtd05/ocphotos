@@ -268,8 +268,8 @@ describe('TimelineView', () => {
     await flush()
 
     const item = wrapper.find('.photos-cell')
-    expect(item.attributes('style')).toContain('width: 480px')
-    expect(item.attributes('style')).toContain('height: 320px')
+    expect(item.attributes('style')).toContain('width: 353px')
+    expect(item.attributes('style')).toContain('height: 235px')
   })
 
   it('falls back to a sane width when the container reports no width', async () => {

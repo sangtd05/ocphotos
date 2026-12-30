@@ -292,7 +292,7 @@ export default defineComponent({
 .folders-photo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .folders-badge {

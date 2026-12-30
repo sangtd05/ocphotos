@@ -188,7 +188,7 @@ export default defineComponent({
 .memories-hero img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .memories-hero-label {
   position: absolute;
@@ -216,7 +216,7 @@ export default defineComponent({
 .memories-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 </style>

@@ -164,8 +164,8 @@ import PhotoThumb from '../components/PhotoThumb.vue'
 import { RefreshCw } from 'lucide-vue-next'
 import { photoLocalDate } from '../lib/photoTime'
 
-const TARGET_H = 200
-const GAP = 3
+const TARGET_H = 235
+const GAP = 2
 
 interface RowItem {
   photo: Photo
@@ -274,31 +274,53 @@ export default defineComponent({
       photos.value[0] ? photoLocalDate(photos.value[0]).getUTCFullYear() : null
     )
 
-    // layout justificado: filas de alto fijo, ancho proporcional al aspect ratio
+    // Justified layout igual que Immich (justified-layout-wasm): fila objetivo 235 px
+    // (100 px en pantallas estrechas), tolerancia 50 %, hueco 2 px; una foto de aspect
+    // extremo rompe fila y ocupa sola una fila propia a lo ancho.
     const layoutRows = (list: Photo[]): RowItem[][] => {
       const cw = containerW.value > 0 ? containerW.value : 900
+      const S = GAP
+      const R = cw < 850 ? 100 : TARGET_H
+      const tolerance = 0.5
+      const maxRowHeight = R * (1 + tolerance)
+      const maxRowAspect = cw / (R * (1 - tolerance))
+      const targetRowAspect = cw / R
+      const spacingAspect = S / R
       const rows: RowItem[][] = []
-      let row: Photo[] = []
-      let arSum = 0
-      const boundedAspect = (p: Photo) => Math.min(3, Math.max(0.5, aspect(p)))
-      const flush = (atTarget: boolean) => {
-        const h = atTarget ? TARGET_H : Math.round((cw - (row.length - 1) * GAP) / (arSum || 1))
-        const items = row.map((p) => {
-          const r = boundedAspect(p)
-          const hh = Math.min(Math.max(h, 120), 320)
-          return { photo: p, width: Math.round(r * hh), height: hh }
-        })
-        rows.push(items)
-        row = []
-        arSum = 0
+      let cum = 0
+      let rowAspect = 0
+      let bestDiff = targetRowAspect
+      let rowStart = 0
+      const pushRow = (slice: Photo[], h: number) => {
+        const height = Math.max(Math.round(h), 1)
+        rows.push(
+          slice.map((p) => ({
+            photo: p,
+            width: Math.max(Math.round(aspect(p) * height), 1),
+            height
+          }))
+        )
       }
-      for (const p of list) {
-        row.push(p)
-        arSum += boundedAspect(p)
-        const h = (cw - (row.length - 1) * GAP) / (arSum || 1)
-        if (h <= TARGET_H) flush(true)
+      const rowBase = (count: number) =>
+        (cw - S * (count - 1)) / Math.max(rowAspect - spacingAspect * count, 0.01)
+      for (let i = 0; i < list.length; i++) {
+        const r = aspect(list[i])
+        cum += r
+        const isFull = cum > maxRowAspect || Math.abs(cum - targetRowAspect) > bestDiff
+        if (isFull && i > 0) {
+          pushRow(list.slice(rowStart, i), Math.min(rowBase(i - rowStart), maxRowHeight))
+          rowStart = i
+          cum = r
+        }
+        bestDiff = Math.abs(cum - targetRowAspect)
+        cum += spacingAspect
+        rowAspect = cum
       }
-      if (row.length) flush(false)
+      if (rowStart < list.length) {
+        const base = rowBase(list.length - rowStart)
+        const prevHeight = rows.length ? rows[rows.length - 1][0].height : R
+        pushRow(list.slice(rowStart), base > maxRowHeight ? prevHeight : base)
+      }
       return rows
     }
 
@@ -564,7 +586,7 @@ export default defineComponent({
 .otd-card img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .otd-label {
@@ -609,12 +631,12 @@ export default defineComponent({
 .photos-rows {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   padding-bottom: 6px;
 }
 .photos-row {
   display: flex;
-  gap: 3px;
+  gap: 2px;
 }
 .photos-cell {
   position: relative;
@@ -634,7 +656,7 @@ export default defineComponent({
 .photos-item img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .photos-video-badge {

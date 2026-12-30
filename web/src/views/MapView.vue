@@ -188,7 +188,7 @@ export default defineComponent({
 .map-pin img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 5px;
   cursor: pointer;
   display: block;

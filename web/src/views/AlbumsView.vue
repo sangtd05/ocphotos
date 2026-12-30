@@ -350,7 +350,7 @@ export default defineComponent({
 .albums-card img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .albums-card-name {
@@ -386,7 +386,7 @@ export default defineComponent({
 .albums-photo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .albums-remove {
