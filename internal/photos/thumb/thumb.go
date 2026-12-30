@@ -142,7 +142,18 @@ func decode(data []byte) (image.Image, error) {
 		return heic.Decode(bytes.NewReader(data), heic.Options{AutoRotate: true})
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
-	return img, err
+	if err == nil {
+		return img, nil
+	}
+	prev, rerr := RawPreview(data)
+	if rerr != nil {
+		return nil, err
+	}
+	img, _, derr := image.Decode(bytes.NewReader(prev))
+	if derr != nil {
+		return nil, err
+	}
+	return img, nil
 }
 
 // Get returns the path of the cached thumbnail, generating it when needed.
@@ -164,7 +175,7 @@ func (s *Service) Get(ctx context.Context, dav *webdav.Client, href, etag string
 	// defensive limit: 60 MB per photo. The bytes are kept because the HEIC
 	// decoder seeks inside the container and the JPEG needs them to read the
 	// EXIF orientation.
-	data, err := io.ReadAll(io.LimitReader(rc, 60<<20))
+	data, err := io.ReadAll(io.LimitReader(rc, 120<<20))
 	if err != nil {
 		return "", err
 	}

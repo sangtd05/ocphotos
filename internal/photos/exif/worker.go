@@ -13,6 +13,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"log/slog"
 	"strconv"
 	"time"
@@ -83,6 +84,9 @@ func (w *Worker) Run(ctx context.Context, owner string, dav *webdav.Client) erro
 }
 
 func (w *Worker) processOne(ctx context.Context, dav *webdav.Client, id int64, href string) error {
+	if thumb.IsRawExt(href) {
+		return w.processRaw(ctx, dav, id, href)
+	}
 	data, err := dav.GetRange(ctx, href, 0, rangeBytes)
 	if err != nil {
 		return err
@@ -254,4 +258,26 @@ func trimFloat(f float64) string {
 
 func itoa(i int64) string {
 	return strconv.FormatInt(i, 10)
+}
+
+func (w *Worker) processRaw(ctx context.Context, dav *webdav.Client, id int64, href string) error {
+	res := store.ExifResult{}
+	rc, _, err := dav.Download(ctx, href)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rc.Close() }()
+	data, err := io.ReadAll(io.LimitReader(rc, 150<<20))
+	if err != nil {
+		return err
+	}
+	preview, err := thumb.RawPreview(data)
+	if err != nil {
+		return w.store.SaveExif(ctx, id, res)
+	}
+	fillDims(&res, preview)
+	if x, err := exif.Decode(bytes.NewReader(preview)); err == nil {
+		parseExif(x, &res)
+	}
+	return w.store.SaveExif(ctx, id, res)
 }

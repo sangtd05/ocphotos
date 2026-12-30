@@ -58,7 +58,7 @@ type Options struct {
 // DefaultOptions returns the historical ocphotos extensions.
 func DefaultOptions() Options {
 	return Options{
-		ImageExts: []string{".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif", ".tiff", ".dng"},
+		ImageExts: []string{".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif", ".tiff", ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef", ".srw"},
 		VideoExts: []string{".mp4", ".mov", ".m4v", ".webm", ".3gp"},
 	}
 }

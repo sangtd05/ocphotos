@@ -60,6 +60,7 @@ type Asset struct {
 	IsArchived  bool     `json:"archived"`
 	ExifDone    bool     `json:"-"`
 	DeletedAt   *int64   `json:"-"`
+	ThumbHash   string   `json:"thumbhash,omitempty"`
 }
 
 type DayBucket struct {
@@ -575,7 +576,7 @@ func (s *Store) SaveExif(ctx context.Context, id int64, r ExifResult) error {
 
 // --- reading (API) ---
 
-const assetCols = `id, path, filename, media_type, taken_at, taken_offset, width, height, camera, lens, iso, aperture, shutter, focal, lat, lon, size, is_favorite, is_archived, exif_done, deleted_at, space_id, space_name, space_type`
+const assetCols = `id, path, filename, media_type, taken_at, taken_offset, width, height, camera, lens, iso, aperture, shutter, focal, lat, lon, size, is_favorite, is_archived, exif_done, deleted_at, space_id, space_name, space_type, thumbhash`
 
 func scanAsset(rows interface{ Scan(...any) error }) (Asset, error) {
 	var a Asset
@@ -585,7 +586,7 @@ func scanAsset(rows interface{ Scan(...any) error }) (Asset, error) {
 	var iso, width, height *int
 	err := rows.Scan(&a.ID, &a.Path, &a.Filename, &a.MediaType, &a.TakenAt, &a.TakenOffset, &width, &height,
 		&camera, &lens, &iso, &aperture, &shutter, &focal, &lat, &lon, &a.Size, &fav, &arch, &exif, &a.DeletedAt,
-		&a.SpaceID, &a.SpaceName, &a.SpaceType)
+		&a.SpaceID, &a.SpaceName, &a.SpaceType, &a.ThumbHash)
 	if err != nil {
 		return a, err
 	}
@@ -732,6 +733,11 @@ func (s *Store) SetArchived(ctx context.Context, owner string, id int64, arch bo
 }
 
 // SetPHash stores the perceptual hash (hex) of a photo.
+func (s *Store) SetThumbHash(ctx context.Context, owner string, id int64, hash string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE assets SET thumbhash=? WHERE id=? AND owner=?`, hash, id, owner)
+	return updateOwned(res, err)
+}
+
 func (s *Store) SetPHash(ctx context.Context, owner string, id int64, hash string) error {
 	return updateOwned(s.db.ExecContext(ctx, `UPDATE assets SET phash=? WHERE id=? AND owner=?`, hash, id, owner))
 }

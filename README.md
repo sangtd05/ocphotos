@@ -6,8 +6,9 @@ Photo gallery for OpenCloud. Photos stay in the OpenCloud folder you choose (def
 
 ## Features
 
-- Timeline grouped by month and day using EXIF capture dates, infinite scroll, year/month scrubber
-- On this day and highlights
+- Timeline grouped by month and day using EXIF capture dates, infinite scroll, year/month scrubber, Immich-style justified rows and thumbhash blur placeholders (HiDPI thumbnails fetched at 800px)
+- RAW photos (DNG, CR2/CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW) via their embedded JPEG preview
+- On this day (+/- 3 days, up to 25 per year) and highlights
 - Explore search by file name, camera and path
 - Albums, tags, favorites, archive, duplicate detection (dHash)
 - Places with reverse geocoding (Nominatim, cached) and a map with thumbnail markers

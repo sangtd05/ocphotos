@@ -670,6 +670,7 @@ func (s *Server) thumbHandler(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, originalURL, http.StatusFound)
 			return
 		}
+		s.maybeThumbHash(r.Context(), owner, a, file)
 		http.ServeFile(w, r, file)
 		return
 	}
@@ -683,7 +684,21 @@ func (s *Server) thumbHandler(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, originalURL, http.StatusFound)
 		return
 	}
+	s.maybeThumbHash(r.Context(), owner, a, path)
 	http.ServeFile(w, r, path)
+}
+
+func (s *Server) maybeThumbHash(ctx context.Context, owner string, a store.Asset, file string) {
+	if a.ThumbHash != "" {
+		return
+	}
+	hash, err := thumb.ThumbHashFile(file)
+	if err != nil || hash == "" {
+		return
+	}
+	if err := s.st.SetThumbHash(ctx, owner, a.ID, hash); err != nil {
+		s.log.Warn("thumbhash", "id", a.ID, "err", err)
+	}
 }
 
 // etagFor: deterministic cache key without exposing the etag in the API JSON.

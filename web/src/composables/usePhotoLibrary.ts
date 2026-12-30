@@ -36,6 +36,7 @@ export interface Photo {
   size: number
   favorite: boolean
   archived: boolean
+  thumbhash?: string
 }
 
 /**
@@ -44,6 +45,7 @@ export interface Photo {
  */
 export interface ThumbTarget {
   id: number
+  thumbhash?: string
 }
 
 export interface DayBucket {
@@ -126,6 +128,7 @@ interface ApiAsset {
   size: number
   favorite: boolean
   archived?: boolean
+  thumbhash?: string
 }
 
 const toPhoto = (a: ApiAsset): Photo => ({
@@ -151,7 +154,8 @@ const toPhoto = (a: ApiAsset): Photo => ({
   lon: a.lon,
   size: a.size,
   favorite: a.favorite,
-  archived: !!a.archived
+  archived: !!a.archived,
+  thumbhash: a.thumbhash
 })
 
 const state = {
@@ -654,8 +658,15 @@ export function usePhotoLibrary() {
    * vez: en servidores cargados la primera puede cortarse, y el error se
    * tragaba dejando el hueco vacío hasta que algo forzaba la carga.
    */
+  const gridThumbWidth = () => {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+    return size400() * Math.max(1, Math.min(2, Math.round(dpr)))
+  }
+  const size400 = () => 400
+
   const ensurePreview = (p: ThumbTarget, size = 400): Promise<string> => {
     const key = `${p.id}|${size}`
+    const requestSize = size === 400 ? gridThumbWidth() : size
     if (previews.value[key]) {
       touchPreview(key)
       return Promise.resolve(previews.value[key])
@@ -670,7 +681,7 @@ export function usePhotoLibrary() {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 1200))
         await acquireThumbSlot()
         try {
-          const res = await api(`/api/assets/${p.id}/thumb?w=${size}`)
+          const res = await api(`/api/assets/${p.id}/thumb?w=${requestSize}`)
           const blob = await res.blob()
           if (!blob.size) return ''
           const url = URL.createObjectURL(blob)

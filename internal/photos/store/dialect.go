@@ -361,6 +361,7 @@ func dialectSchema(kind Dialect) []string {
 				space_name TEXT NOT NULL DEFAULT '',
 				space_type TEXT NOT NULL DEFAULT '',
 				taken_offset INTEGER,
+				thumbhash TEXT NOT NULL DEFAULT '',
 				UNIQUE (owner, path)
 			)`,
 			`CREATE INDEX IF NOT EXISTS assets_owner_taken ON assets (owner, taken_at)`,
@@ -430,6 +431,7 @@ func dialectSchema(kind Dialect) []string {
 			space_name VARCHAR(255) NOT NULL DEFAULT '',
 			space_type VARCHAR(64) NOT NULL DEFAULT '',
 			taken_offset INT NULL,
+			thumbhash VARCHAR(64) NOT NULL DEFAULT '',
 			UNIQUE KEY uq_assets_owner_path (owner, path_hash),
 			KEY idx_assets_owner_taken (owner, taken_at),
 			KEY idx_assets_owner_space_taken (owner, space_id, taken_at),

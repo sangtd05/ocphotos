@@ -2,6 +2,7 @@
   <img
     ref="el"
     :src="src || BLANK"
+    :style="bgStyle"
     :alt="alt"
     :data-loaded="src ? 'true' : 'false'"
     loading="lazy"
@@ -11,8 +12,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onBeforeUnmount, onMounted, ref, watch, type PropType } from 'vue'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref, watch, type PropType } from 'vue'
 import type { ThumbTarget } from '../composables/usePhotoLibrary'
+import { thumbhashDataUrl } from '../lib/thumbhash'
 
 /** GIF transparente de 1x1: deja ver el fondo de la celda sin icono de rota. */
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
@@ -42,6 +44,10 @@ export default defineComponent({
   },
   setup(props, { emit }) {
     const el = ref<HTMLElement | null>(null)
+    const bgStyle = computed(() => {
+      const url = thumbhashDataUrl(props.photo?.thumbhash)
+      return url ? { backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined
+    })
     let observer: IntersectionObserver | null = null
     let onScreen = false
     // Si el presupuesto de memoria revoca una miniatura que sigue a la vista, se
@@ -100,7 +106,7 @@ export default defineComponent({
       img.onerror = null
     }
 
-    return { el, BLANK, onError }
+    return { el, BLANK, onError, bgStyle }
   }
 })
 </script>

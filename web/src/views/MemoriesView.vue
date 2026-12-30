@@ -81,7 +81,9 @@ export default defineComponent({
         if (!map.has(y)) map.set(y, [])
         map.get(y)!.push(p)
       }
-      return [...map.entries()].sort(([a], [b]) => b - a)
+      return [...map.entries()]
+        .map(([year, list]): [number, Photo[]] => [year, list.slice(0, 25)])
+        .sort(([a], [b]) => b - a)
     })
 
     const thumbSrc = (p: Photo, size: number) => previews.value[`${p.id}|${size}`] ?? ''

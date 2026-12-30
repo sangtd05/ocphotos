@@ -1,0 +1,1 @@
+ALTER TABLE assets ADD COLUMN thumbhash TEXT NOT NULL DEFAULT '';
