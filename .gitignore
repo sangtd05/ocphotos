@@ -1,0 +1,17 @@
+/ocphotos
+/ocphotos-backend*
+.env
+coverage.out
+
+web/node_modules/
+web/dist/
+web/.__mf__temp/
+web/*.tsbuildinfo
+web/coverage/
+
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.swp
