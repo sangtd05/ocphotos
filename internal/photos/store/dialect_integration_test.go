@@ -189,6 +189,9 @@ func TestDialectStores(t *testing.T) {
 				t.Fatalf("after soft delete: %d err=%v", len(page), err)
 			}
 
+			if _, err := st.db.Raw().Exec("DELETE FROM owner_settings"); err != nil {
+				t.Fatalf("clear owner settings: %v", err)
+			}
 			if err := st.MarkScanned(ctx, "alice", time.Unix(1798612737, 0)); err != nil {
 				t.Fatalf("set last scan: %v", err)
 			}
