@@ -35,9 +35,9 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update && apt-get install -y --no-install-recommends pkg-config libmagickwand-7.q16-dev ffmpeg
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE" && apt-get update && apt-get install -y --no-install-recommends pkg-config libmagickwand-7.q16-dev ffmpeg
       - run: go vet ./...
-      - run: CGO_ENABLED=1 go build ./cmd/ocphotos
+      - run: CGO_ENABLED=1 go build -buildvcs=false -o /tmp/ocphotos ./cmd/ocphotos
       - run: go test ./...
         env:
           OCPHOTOS_TEST_MYSQL: mysql://photos:photospw@mysql:3306/ocphotos

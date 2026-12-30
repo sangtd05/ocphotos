@@ -96,11 +96,11 @@ go test ./...
 cd web && pnpm install && pnpm check:types && pnpm build
 ```
 
-Backend container: `docker build -f deploy/Dockerfile -t ocphotos .` (ffmpeg is the only runtime dependency).
+Backend container: `docker build -f deploy/Dockerfile -t ocphotos .` (CGO build with ImageMagick/libheif/libraw and ffmpeg; media workers adapted from PhotoView, see `internal/photos/engine/NOTICE.txt`).
 
 ## Release
 
-Push a `v*` tag. GitHub Actions builds Linux amd64/arm64 binaries, the `ocphotos-web-<tag>.zip` extension bundle and the multi-arch image `ghcr.io/sangtd05/ocphotos:<tag>` plus `:latest`.
+Push a `v*` tag. GitHub Actions builds the `ocphotos-web-<tag>.zip` extension bundle and the multi-arch image `ghcr.io/sangtd05/ocphotos:<tag>` plus `:latest`.
 
 ## License
 
