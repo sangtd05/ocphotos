@@ -143,7 +143,7 @@ func New(cfg *config.Config, log *slog.Logger, gv *auth.GraphValidator) (*Module
 	// the server notifies a change of the owner.
 	hub := live.NewHub()
 	srv := api.New(st, thumbs, geocoder, validator, reg,
-		api.Config{Token: pcfg.Token, Secret: secret, DefaultScanRoot: pcfg.ScanRoot}, log)
+		api.Config{Token: pcfg.Token, Secret: secret, DefaultScanRoot: pcfg.ScanRoot, TranscodeDir: filepath.Join(dataDir, "video")}, log)
 	srv.SetExifWorker(exifW)
 	srv.SetHub(hub)
 	// Without this the API would accept a scan root that no space contains,

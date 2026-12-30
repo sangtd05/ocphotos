@@ -26,6 +26,7 @@
             <button class="dup-photo" @click="openViewer(group, p)">
               <photo-thumb :photo="p" :src="thumbSrc(p)" :alt="p.name" @visible="loadThumb" />
             </button>
+            <span v-if="isExact(group, p)" class="dup-exact" v-text="$gettext('Exact')" />
             <button
               class="dup-arch"
               :title="$gettext('Archive')"
@@ -71,6 +72,9 @@ export default defineComponent({
     const pending = ref(0)
     const viewerList = ref<Photo[] | null>(null)
     const viewerIndex = ref(0)
+
+    const isExact = (group: Photo[], p: Photo) =>
+      !!p.checksum && group.some((other) => other.id !== p.id && other.checksum === p.checksum)
 
     const groupsLabel = computed(
       () => `${groups.value.length} ${$gettext(groups.value.length === 1 ? 'group' : 'groups')}`
@@ -129,6 +133,7 @@ export default defineComponent({
       pending,
       viewerList,
       viewerIndex,
+      isExact,
       thumbSrc,
       scan,
       archive,
@@ -217,6 +222,17 @@ export default defineComponent({
   height: 100%;
   object-fit: contain;
   display: block;
+}
+.dup-exact {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 600;
 }
 .dup-arch {
   position: absolute;

@@ -1,0 +1,1 @@
+ALTER TABLE assets ADD COLUMN checksum TEXT NOT NULL DEFAULT '';

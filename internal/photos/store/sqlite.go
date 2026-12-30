@@ -61,6 +61,8 @@ type Asset struct {
 	ExifDone    bool     `json:"-"`
 	DeletedAt   *int64   `json:"-"`
 	ThumbHash   string   `json:"thumbhash,omitempty"`
+	LiveVideoID *int64   `json:"liveVideoId,omitempty"`
+	Checksum    string   `json:"checksum,omitempty"`
 }
 
 type DayBucket struct {
@@ -358,7 +360,7 @@ func (s *Store) UpsertInSpace(ctx context.Context, owner, path, etag, filename, 
 func (s *Store) Spaces(ctx context.Context, owner string) ([]Space, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT space_id, space_name, space_type, COUNT(*) FROM assets
-		 WHERE owner = ? AND deleted_at IS NULL AND is_archived = 0 AND space_id <> ''
+		 WHERE owner = ? AND deleted_at IS NULL AND is_archived = 0 AND space_id <> '' AND live_of_id IS NULL
 		 GROUP BY space_id, space_name, space_type ORDER BY space_name, space_id`, owner)
 	if err != nil {
 		return nil, err
@@ -576,7 +578,7 @@ func (s *Store) SaveExif(ctx context.Context, id int64, r ExifResult) error {
 
 // --- reading (API) ---
 
-const assetCols = `id, path, filename, media_type, taken_at, taken_offset, width, height, camera, lens, iso, aperture, shutter, focal, lat, lon, size, is_favorite, is_archived, exif_done, deleted_at, space_id, space_name, space_type, thumbhash`
+const assetCols = `id, path, filename, media_type, taken_at, taken_offset, width, height, camera, lens, iso, aperture, shutter, focal, lat, lon, size, is_favorite, is_archived, exif_done, deleted_at, space_id, space_name, space_type, thumbhash, live_video_id, checksum`
 
 func scanAsset(rows interface{ Scan(...any) error }) (Asset, error) {
 	var a Asset
@@ -584,9 +586,10 @@ func scanAsset(rows interface{ Scan(...any) error }) (Asset, error) {
 	var lat, lon *float64
 	var camera, lens, aperture, shutter, focal *string
 	var iso, width, height *int
+	var liveVideoID *int64
 	err := rows.Scan(&a.ID, &a.Path, &a.Filename, &a.MediaType, &a.TakenAt, &a.TakenOffset, &width, &height,
 		&camera, &lens, &iso, &aperture, &shutter, &focal, &lat, &lon, &a.Size, &fav, &arch, &exif, &a.DeletedAt,
-		&a.SpaceID, &a.SpaceName, &a.SpaceType, &a.ThumbHash)
+		&a.SpaceID, &a.SpaceName, &a.SpaceType, &a.ThumbHash, &liveVideoID, &a.Checksum)
 	if err != nil {
 		return a, err
 	}
@@ -594,6 +597,7 @@ func scanAsset(rows interface{ Scan(...any) error }) (Asset, error) {
 	a.IsArchived = arch == 1
 	a.ExifDone = exif == 1
 	a.Lat, a.Lon = lat, lon
+	a.LiveVideoID = liveVideoID
 	if camera != nil {
 		a.Camera = *camera
 	}
@@ -628,7 +632,7 @@ func (s *Store) AssetsPage(ctx context.Context, owner string, beforeTaken int64,
 	if archivedOnly {
 		arch = 1
 	}
-	q := `SELECT ` + assetCols + ` FROM assets WHERE owner = ? AND deleted_at IS NULL AND is_archived = ? AND (taken_at < ? OR (taken_at = ? AND id < ?))`
+	q := `SELECT ` + assetCols + ` FROM assets WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND is_archived = ? AND (taken_at < ? OR (taken_at = ? AND id < ?))`
 	args := []any{owner, arch, beforeTaken, beforeTaken, beforeID}
 	if favoritesOnly {
 		q += ` AND is_favorite = 1`
@@ -733,6 +737,23 @@ func (s *Store) SetArchived(ctx context.Context, owner string, id int64, arch bo
 }
 
 // SetPHash stores the perceptual hash (hex) of a photo.
+func (s *Store) LinkLivePhoto(ctx context.Context, owner string, stillID, videoID int64) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE assets SET live_video_id=? WHERE id=? AND owner=?`, videoID, stillID, owner)
+	if err := updateOwned(res, err); err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	res, err = s.db.ExecContext(ctx, `UPDATE assets SET live_of_id=? WHERE id=? AND owner=?`, stillID, videoID, owner)
+	if err := updateOwned(res, err); err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	return nil
+}
+
+func (s *Store) SetChecksum(ctx context.Context, owner string, id int64, sum string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE assets SET checksum=? WHERE id=? AND owner=?`, sum, id, owner)
+	return updateOwned(res, err)
+}
+
 func (s *Store) SetThumbHash(ctx context.Context, owner string, id int64, hash string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE assets SET thumbhash=? WHERE id=? AND owner=?`, hash, id, owner)
 	return updateOwned(res, err)
@@ -745,7 +766,7 @@ func (s *Store) SetPHash(ctx context.Context, owner string, id int64, hash strin
 // AssetsWithoutPHash: live photos of the owner without a perceptual hash.
 func (s *Store) AssetsWithoutPHash(ctx context.Context, owner string, limit int) ([]Asset, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+assetCols+` FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND (phash IS NULL OR phash='') LIMIT ?`, owner, limit)
+		WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND (phash IS NULL OR phash='') LIMIT ?`, owner, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -765,7 +786,7 @@ func (s *Store) AssetsWithoutPHash(ctx context.Context, owner string, limit int)
 // have one.
 func (s *Store) AllPHashes(ctx context.Context, owner string) (map[int64]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, phash FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND phash IS NOT NULL AND phash <> ''`, owner)
+		WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND phash IS NOT NULL AND phash <> ''`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -853,7 +874,7 @@ func (s *Store) OnThisDay(ctx context.Context, owner string, now time.Time, dayR
 	}
 	args = append(args, thisYear+1)
 	q := `SELECT ` + assetCols + ` FROM assets
-		 WHERE owner = ? AND deleted_at IS NULL
+		 WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL
 		   AND (` + strings.Join(conds, " OR ") + `)
 		   AND ` + s.db.kind.yearExpr("taken_at") + ` < ?
 		 ORDER BY taken_at DESC`
@@ -891,7 +912,7 @@ func (s *Store) OnThisMonth(ctx context.Context, owner string, now time.Time, li
 		next = 1
 	}
 	q := `SELECT ` + assetCols + ` FROM assets
-		 WHERE owner = ? AND deleted_at IS NULL
+		 WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL
 		   AND ` + s.db.kind.monthExpr("taken_at") + ` IN (?, ?, ?)
 		   AND ` + s.db.kind.yearExpr("taken_at") + ` < ?
 		 ORDER BY taken_at DESC`
@@ -921,7 +942,7 @@ func (s *Store) OnThisMonth(ctx context.Context, owner string, now time.Time, li
 // OldestAssets: the oldest photos of the owner (last resort of highlights).
 func (s *Store) OldestAssets(ctx context.Context, owner string, limit int) ([]Asset, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+assetCols+` FROM assets WHERE owner = ? AND deleted_at IS NULL ORDER BY taken_at ASC LIMIT ?`, owner, limit)
+		`SELECT `+assetCols+` FROM assets WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL ORDER BY taken_at ASC LIMIT ?`, owner, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1000,7 +1021,7 @@ func (s *Store) AlbumAssets(ctx context.Context, owner string, albumID int64) ([
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+assetCols+` FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND id IN (SELECT asset_id FROM album_assets WHERE album_id=?)
+		WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND id IN (SELECT asset_id FROM album_assets WHERE album_id=?)
 		ORDER BY taken_at DESC`, owner, albumID)
 	if err != nil {
 		return nil, err
@@ -1110,7 +1131,7 @@ func (s *Store) PlaceClusters(ctx context.Context, owner string, decimals int) (
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT `+latExpr+` AS rlat, `+lonExpr+` AS rlon, count(*) AS cnt
-		FROM assets WHERE owner = ? AND deleted_at IS NULL AND lat IS NOT NULL
+		FROM assets WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND lat IS NOT NULL
 		GROUP BY rlat, rlon ORDER BY cnt DESC`, decimals, decimals, owner)
 	if err != nil {
 		return nil, err
@@ -1132,7 +1153,7 @@ func (s *Store) PlaceClusters(ctx context.Context, owner string, decimals int) (
 	// while rows is still open (deadlock).
 	for i := range out {
 		_ = s.db.QueryRowContext(ctx,
-			`SELECT id FROM assets WHERE owner = ? AND deleted_at IS NULL AND round(lat,?)=? AND round(lon,?)=?
+			`SELECT id FROM assets WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND round(lat,?)=? AND round(lon,?)=?
 			 ORDER BY taken_at DESC LIMIT 1`, owner, decimals, out[i].Lat, decimals, out[i].Lon).Scan(&out[i].CoverID)
 	}
 	return out, nil
@@ -1143,7 +1164,7 @@ func (s *Store) PlaceClusters(ctx context.Context, owner string, decimals int) (
 // PlaceClusters or the gallery and the card of a place disagree on the count.
 func (s *Store) AssetsByPlace(ctx context.Context, owner string, lat, lon float64, decimals int) ([]Asset, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+assetCols+` FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND lat IS NOT NULL
+		WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND lat IS NOT NULL
 		  AND round(lat,?) = ? AND round(lon,?) = ?
 		ORDER BY taken_at DESC`, owner, decimals, lat, decimals, lon)
 	if err != nil {
@@ -1263,7 +1284,7 @@ func (s *Store) SetSidecarETag(ctx context.Context, owner string, assetID int64,
 func (s *Store) ListTags(ctx context.Context, owner string) ([]Tag, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT t.tag, count(*) FROM asset_tags t JOIN assets a ON a.id=t.asset_id
-		WHERE a.owner = ? AND a.deleted_at IS NULL GROUP BY t.tag ORDER BY lower(t.tag)`, owner)
+		WHERE a.owner = ? AND a.deleted_at IS NULL AND a.live_of_id IS NULL GROUP BY t.tag ORDER BY lower(t.tag)`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -1281,7 +1302,7 @@ func (s *Store) ListTags(ctx context.Context, owner string) ([]Tag, error) {
 
 func (s *Store) AssetsByTag(ctx context.Context, owner, tag string) ([]Asset, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+assetCols+` FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND id IN (SELECT asset_id FROM asset_tags WHERE tag=?)
+		WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND id IN (SELECT asset_id FROM asset_tags WHERE tag=?)
 		ORDER BY taken_at DESC`, owner, tag)
 	if err != nil {
 		return nil, err
@@ -1314,7 +1335,7 @@ func (s *Store) Subfolders(ctx context.Context, owner, base string) ([]FolderEnt
 		SELECT name, count(*) FROM (
 			SELECT SUBSTR(path, %d, %s-1) AS name
 			FROM assets
-			WHERE owner = ? AND deleted_at IS NULL AND path LIKE ?%s AND %s > 0
+			WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND path LIKE ?%s AND %s > 0
 		) AS sub
 		GROUP BY name ORDER BY lower(name)`,
 		len(base)+1, pos, s.db.kind.escapeClause(), pos)
@@ -1338,7 +1359,7 @@ func (s *Store) Subfolders(ctx context.Context, owner, base string) ([]FolderEnt
 func (s *Store) FolderAssets(ctx context.Context, owner, base string) ([]Asset, error) {
 	esc := s.db.kind.escapeClause()
 	rows, err := s.db.QueryContext(ctx, `SELECT `+assetCols+` FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND path LIKE ?`+esc+` AND path NOT LIKE ?`+esc+`
+		WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND path LIKE ?`+esc+` AND path NOT LIKE ?`+esc+`
 		ORDER BY taken_at DESC`, owner, likeEscape(base)+"%", likeEscape(base)+"%/%")
 	if err != nil {
 		return nil, err
@@ -1387,7 +1408,7 @@ func (s *Store) SaveGeocode(ctx context.Context, latKey, lonKey float64, name st
 
 func (s *Store) GeoAssets(ctx context.Context, owner string, limit int) ([]Asset, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+assetCols+` FROM assets WHERE owner = ? AND deleted_at IS NULL AND lat IS NOT NULL ORDER BY taken_at DESC LIMIT ?`, owner, limit)
+		`SELECT `+assetCols+` FROM assets WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND lat IS NOT NULL ORDER BY taken_at DESC LIMIT ?`, owner, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1436,7 +1457,7 @@ func (s *Store) Calendar(ctx context.Context, owner string, loc *time.Location) 
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT taken_at, taken_offset FROM assets
-		 WHERE owner = ? AND deleted_at IS NULL AND is_archived = 0`, owner)
+		 WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL AND is_archived = 0`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -1493,7 +1514,7 @@ func (s *Store) Stats(ctx context.Context, owner string) (map[string]any, error)
 		COALESCE(sum(CASE WHEN lat IS NOT NULL THEN 1 ELSE 0 END),0),
 		COALESCE(sum(CASE WHEN exif_done=0 AND media_type='image' THEN 1 ELSE 0 END),0),
 		COALESCE(sum(CASE WHEN media_type='video' THEN 1 ELSE 0 END),0)
-	  FROM assets WHERE owner = ? AND deleted_at IS NULL`, owner)
+	  FROM assets WHERE owner = ? AND deleted_at IS NULL AND live_of_id IS NULL`, owner)
 	if err := row.Scan(&total, &favs, &geo, &exifPending, &videos); err != nil {
 		return nil, err
 	}

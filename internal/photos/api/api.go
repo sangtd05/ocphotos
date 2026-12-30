@@ -67,6 +67,7 @@ type Config struct {
 	// (OCAPPS_PHOTOS_SCAN_ROOT), reported by GET /api/settings as the value an
 	// owner inherits while they have not chosen their own (issue #37).
 	DefaultScanRoot string
+	TranscodeDir    string
 }
 
 // SessionProvider connects the API with the in-memory session registry of the
@@ -117,23 +118,26 @@ func withOwner(ctx context.Context, owner string) context.Context {
 }
 
 type Server struct {
-	st        *store.Store
-	exif      *exif.Worker // optional: on-demand EXIF queue
-	exifMu    sync.Mutex
-	exifBusy  map[string]bool
-	thumbs    *thumb.Service
-	geo       *geo.Geocoder
-	validator *auth.GraphValidator // nil = static token only
-	provider  SessionProvider
-	cfg       Config
-	log       *slog.Logger
-	hub       *live.Hub   // optional: without a hub there is no stream (SetHub)
-	rootCheck RootChecker // optional: without it PUT /api/settings does not verify the folder
+	st            *store.Store
+	exif          *exif.Worker // optional: on-demand EXIF queue
+	exifMu        sync.Mutex
+	exifBusy      map[string]bool
+	thumbs        *thumb.Service
+	geo           *geo.Geocoder
+	validator     *auth.GraphValidator // nil = static token only
+	provider      SessionProvider
+	cfg           Config
+	log           *slog.Logger
+	hub           *live.Hub   // optional: without a hub there is no stream (SetHub)
+	rootCheck     RootChecker // optional: without it PUT /api/settings does not verify the folder
+	videoMu       sync.Mutex
+	videoPlayable map[string]bool
+	videoJobs     map[string]chan struct{}
 }
 
 func New(st *store.Store, th *thumb.Service, gc *geo.Geocoder, v *auth.GraphValidator, sp SessionProvider, cfg Config, log *slog.Logger) *Server {
 	return &Server{st: st, thumbs: th, geo: gc, validator: v, provider: sp, cfg: cfg, log: log,
-		exifBusy: map[string]bool{}}
+		exifBusy: map[string]bool{}, videoPlayable: map[string]bool{}, videoJobs: map[string]chan struct{}{}}
 }
 
 // SetExifWorker enables POST /api/admin/exif. Without a worker the route
@@ -575,6 +579,9 @@ func (s *Server) videoStream(w http.ResponseWriter, r *http.Request) {
 	if dav == nil {
 		return
 	}
+	if a.MediaType == "video" && s.serveVideo(w, r, dav, a) {
+		return
+	}
 	rc, hdr, status, err := dav.DownloadRange(r.Context(), a.Path, r.Header.Get("Range"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
@@ -678,11 +685,16 @@ func (s *Server) thumbHandler(w http.ResponseWriter, r *http.Request) {
 	if notModified(etag) {
 		return
 	}
-	path, err := s.thumbs.Get(r.Context(), dav, a.Path, etagFor(a), maxSize)
+	path, sum, err := s.thumbs.GetMeta(r.Context(), dav, a.Path, etagFor(a), maxSize)
 	if err != nil {
 		s.log.Warn("thumb", "id", id, "err", err)
 		http.Redirect(w, r, originalURL, http.StatusFound)
 		return
+	}
+	if sum != "" && a.Checksum == "" {
+		if err := s.st.SetChecksum(r.Context(), owner, a.ID, sum); err != nil {
+			s.log.Warn("checksum", "id", a.ID, "err", err)
+		}
 	}
 	s.maybeThumbHash(r.Context(), owner, a, path)
 	http.ServeFile(w, r, path)

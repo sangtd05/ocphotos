@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -160,15 +161,20 @@ func decode(data []byte) (image.Image, error) {
 // maxSize is the long side. It is served as a quality 80 progressive JPEG.
 // dav is the client of the session of the asset owner (H8).
 func (s *Service) Get(ctx context.Context, dav *webdav.Client, href, etag string, maxSize int) (string, error) {
+	path, _, err := s.GetMeta(ctx, dav, href, etag, maxSize)
+	return path, err
+}
+
+func (s *Service) GetMeta(ctx context.Context, dav *webdav.Client, href, etag string, maxSize int) (string, string, error) {
 	key := cacheKey(href, etag, maxSize)
 	out := filepath.Join(s.cacheDir, key[:2], key)
 	if _, err := os.Stat(out); err == nil {
-		return out, nil
+		return out, "", nil
 	}
 
 	rc, _, err := dav.Download(ctx, href)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer func() { _ = rc.Close() }()
 
@@ -177,19 +183,20 @@ func (s *Service) Get(ctx context.Context, dav *webdav.Client, href, etag string
 	// EXIF orientation.
 	data, err := io.ReadAll(io.LimitReader(rc, 120<<20))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
+	sum := sha256.Sum256(data)
 	// Wait for a decode slot, honouring the request context: a client that
 	// goes away while queued must not keep a slot or a decode running.
 	select {
 	case s.decodeSem <- struct{}{}:
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return "", "", ctx.Err()
 	}
 	img, derr := s.decodeFn(data)
 	if derr != nil {
 		<-s.decodeSem
-		return "", fmt.Errorf("%w: %v", ErrUnsupported, derr)
+		return "", "", fmt.Errorf("%w: %v", ErrUnsupported, derr)
 	}
 	// HEIC comes out already rotated (AutoRotate applies irot/imir/clap); the
 	// rest carries the rotation in the EXIF orientation, which the decoder
@@ -223,12 +230,12 @@ func (s *Service) Get(ctx context.Context, dav *webdav.Client, href, etag string
 	<-s.decodeSem
 
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-		return "", err
+		return "", "", err
 	}
 	tmp := out + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	err = jpeg.Encode(f, dst, &jpeg.Options{Quality: 80})
 	// the thumbnail is only renamed into the cache when it is complete on disk:
@@ -238,7 +245,10 @@ func (s *Service) Get(ctx context.Context, dav *webdav.Client, href, etag string
 	}
 	if err != nil {
 		_ = os.Remove(tmp)
-		return "", err
+		return "", "", err
 	}
-	return out, os.Rename(tmp, out)
+	if err := os.Rename(tmp, out); err != nil {
+		return "", "", err
+	}
+	return out, hex.EncodeToString(sum[:]), nil
 }

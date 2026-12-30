@@ -74,8 +74,28 @@
         playsinline
         class="viewer-media"
       />
+      <video
+        v-else-if="livePlaying && liveUrl"
+        ref="liveEl"
+        controls
+        autoplay
+        playsinline
+        class="viewer-media viewer-live"
+        :src="liveUrl"
+        @ended="stopLive"
+        @click.stop
+      />
       <img v-else-if="current && src" :src="src" :alt="current.name" class="viewer-media" />
       <span v-else-if="current" class="viewer-loading" v-text="$gettext('Loading…')" />
+      <button
+        v-if="current && !current.isVideo && current.liveVideoId"
+        class="viewer-live-btn"
+        type="button"
+        @click.stop="toggleLive"
+      >
+        <CirclePlay :size="18" />
+        <span v-text="$gettext('Live')" />
+      </button>
     </div>
     <button
       v-if="index < photos.length - 1"
@@ -130,11 +150,11 @@ import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLib
 import { photoLocalDate } from '../lib/photoTime'
 import AlbumPicker from './AlbumPicker.vue'
 import PhotoDetailsPanel from './PhotoDetailsPanel.vue'
-import { Archive, Download, Heart, Images, Info, Tags, X } from 'lucide-vue-next'
+import { Archive, CirclePlay, Download, Heart, Images, Info, Tags, X } from 'lucide-vue-next'
 
 export default defineComponent({
   name: 'ViewerOverlay',
-  components: { AlbumPicker, PhotoDetailsPanel, Archive, Download, Heart, Images, Info, Tags, X },
+  components: { AlbumPicker, PhotoDetailsPanel, Archive, CirclePlay, Download, Heart, Images, Info, Tags, X },
   props: {
     photos: { type: Array as PropType<Photo[]>, required: true },
     index: { type: Number, required: true },
@@ -155,6 +175,9 @@ export default defineComponent({
     const root = ref<HTMLElement | null>(null)
     const src = ref('')
     const videoEl = ref<HTMLVideoElement | null>(null)
+    const liveEl = ref<HTMLVideoElement | null>(null)
+    const liveUrl = ref('')
+    const livePlaying = ref(false)
     const pickerOpen = ref(false)
     const tagsOpen = ref(false)
     const detailsOpen = ref(false)
@@ -222,6 +245,29 @@ export default defineComponent({
     // autenticada y se muestran como blob URL; los vídeos van por el original.
     // Vídeo: URL firmada + streaming progresivo. El <video> no puede mandar el
     // Bearer y la CSP del host bloquea blob:, así que va firmado en la URL.
+    const stopLive = () => {
+      livePlaying.value = false
+      liveUrl.value = ''
+    }
+
+    const toggleLive = async () => {
+      if (livePlaying.value) {
+        stopLive()
+        return
+      }
+      const p = current.value
+      if (!p?.liveVideoId) return
+      try {
+        const url = await videoUrl({ ...p, id: p.liveVideoId, isVideo: true })
+        if (current.value === p && url) {
+          liveUrl.value = url
+          livePlaying.value = true
+        }
+      } catch (e) {
+        report($gettext('Could not play the Live Photo'), e)
+      }
+    }
+
     const setupVideo = async (p: Photo) => {
       await nextTick()
       const el = videoEl.value
@@ -234,6 +280,7 @@ export default defineComponent({
       current,
       async (p) => {
         src.value = ''
+        stopLive()
         if (!p) return
         if (p.isVideo) {
           await setupVideo(p)
@@ -330,7 +377,12 @@ export default defineComponent({
       notice,
       toggleTags,
       submitTag,
-      dropTag
+      dropTag,
+      liveEl,
+      liveUrl,
+      livePlaying,
+      stopLive,
+      toggleLive
     }
   }
 })
@@ -496,5 +548,27 @@ export default defineComponent({
 }
 .viewer-arrow.right {
   right: 12px;
+}
+.viewer-live {
+  object-fit: contain;
+}
+.viewer-live-btn {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.viewer-live-btn:hover {
+  background: rgba(0, 0, 0, 0.75);
 }
 </style>

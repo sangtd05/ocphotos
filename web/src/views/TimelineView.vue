@@ -84,6 +84,7 @@
                     />
                   </button>
                   <span v-if="it.photo.isVideo" class="photos-video-badge">▶</span>
+                  <span v-else-if="it.photo.liveVideoId" class="photos-video-badge photos-live-badge">LIVE</span>
                   <button
                     class="photos-add"
                     :title="$gettext('Add to album')"

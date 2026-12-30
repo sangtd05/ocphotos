@@ -289,6 +289,8 @@ func (s *Scanner) ScanTree(ctx context.Context, owner string, space Space, roots
 				sidecars[p[:len(p)-4]] = e
 			}
 		}
+		type livePair struct{ stillID, videoID int64 }
+		live := map[string]*livePair{}
 		for _, e := range entries {
 			if e.IsDir {
 				continue
@@ -326,6 +328,29 @@ func (s *Scanner) ScanTree(ctx context.Context, owner string, space Space, roots
 			}
 			if sc, ok := sidecars[p]; ok && s.applyXMP(ctx, owner, id, sc) {
 				xmpApplied++
+			}
+			ext := strings.ToLower(path.Ext(p))
+			switch ext {
+			case ".heic", ".heif", ".jpg", ".jpeg":
+				base := strings.ToLower(strings.TrimSuffix(p, path.Ext(p)))
+				if live[base] == nil {
+					live[base] = &livePair{}
+				}
+				live[base].stillID = id
+			case ".mov":
+				base := strings.ToLower(strings.TrimSuffix(p, path.Ext(p)))
+				if live[base] == nil {
+					live[base] = &livePair{}
+				}
+				live[base].videoID = id
+			}
+		}
+		for _, pair := range live {
+			if pair.stillID == 0 || pair.videoID == 0 {
+				continue
+			}
+			if err := s.store.LinkLivePhoto(ctx, owner, pair.stillID, pair.videoID); err != nil {
+				s.log.Warn("link live photo", "owner", owner, "still", pair.stillID, "video", pair.videoID, "err", err)
 			}
 		}
 	}

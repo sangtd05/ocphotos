@@ -10,10 +10,12 @@ Photo gallery for OpenCloud. Photos stay in the OpenCloud folder you choose (def
 - RAW photos (DNG, CR2/CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW) via their embedded JPEG preview
 - On this day (+/- 3 days, up to 25 per year) and highlights
 - Explore search by file name, camera and path
-- Albums, tags, favorites, archive, duplicate detection (dHash)
+- Albums, tags, favorites, archive, duplicate detection (dHash plus SHA-256 exact match)
 - Places with reverse geocoding (Nominatim, cached) and a map with thumbnail markers
 - Folders view over the OpenCloud tree, Spaces support (scans every space the user can see)
 - HEIC/HEIF thumbnails, video posters via ffmpeg, Range streaming for videos
+- Video transcode on first play with ffmpeg (non-browser codecs to H.264/AAC MP4, cached)
+- Live Photos: paired HEIC/JPEG + MOV shown as one item, video plays from the viewer
 - Live updates over SSE, client reloads on change without polling
 - Multi-user: each OpenCloud account gets its own index scoped to its oc_id
 - Tags and favorites mirrored as XMP sidecars next to the file

@@ -37,6 +37,8 @@ export interface Photo {
   favorite: boolean
   archived: boolean
   thumbhash?: string
+  liveVideoId?: number
+  checksum?: string
 }
 
 /**
@@ -129,6 +131,8 @@ interface ApiAsset {
   favorite: boolean
   archived?: boolean
   thumbhash?: string
+  liveVideoId?: number
+  checksum?: string
 }
 
 const toPhoto = (a: ApiAsset): Photo => ({
@@ -155,7 +159,9 @@ const toPhoto = (a: ApiAsset): Photo => ({
   size: a.size,
   favorite: a.favorite,
   archived: !!a.archived,
-  thumbhash: a.thumbhash
+  thumbhash: a.thumbhash,
+  liveVideoId: a.liveVideoId,
+  checksum: a.checksum
 })
 
 const state = {

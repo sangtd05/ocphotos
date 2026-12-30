@@ -1,0 +1,2 @@
+ALTER TABLE assets ADD COLUMN live_video_id INTEGER;
+ALTER TABLE assets ADD COLUMN live_of_id INTEGER;
