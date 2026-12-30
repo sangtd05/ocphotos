@@ -83,16 +83,16 @@ beforeEach(() => {
 })
 
 describe('ExploreView', () => {
-  it('offers the four quick links', () => {
+  it('offers the four quick links', async () => {
     const wrapper = mountView()
-    const links = wrapper.findAllComponents(RouterLinkStub)
+    const links = wrapper.findAll('.explore-link')
 
-    expect(links.map((link) => link.props('to'))).toEqual([
-      '/ocphotos/timeline',
-      '/ocphotos/memories',
-      '/ocphotos/map',
-      '/ocphotos/favorites'
-    ])
+    expect(links).toHaveLength(4)
+
+    await links[1].trigger('click')
+    const { currentView } = await import('../lib/navigation')
+
+    expect(currentView.value).toBe('memories')
   })
 
   it('does not search on an empty or blank query', async () => {

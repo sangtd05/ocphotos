@@ -19,6 +19,12 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/alfa-slab-one':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/fira-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -59,6 +65,9 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      lucide-vue-next:
+        specifier: ^1.0.0
+        version: 1.0.0(vue@3.5.48(typescript@6.0.3))
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
@@ -216,6 +225,12 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource/alfa-slab-one@5.3.1':
+    resolution: {integrity: sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg==}
+
+  '@fontsource/fira-sans@5.3.1':
+    resolution: {integrity: sha512-sBUso9lfQLENKKZXRPOesCtp7t/JmiivYGGI0lmK2s4eVneQxD1gkDcu8MoU39ovpJilcfU0VYraKLBMa2MHZA==}
 
   '@hocuspocus/common@4.11.0':
     resolution: {integrity: sha512-4EsNF/YR3LUgkKMM1EmLxnfg6HfOB7FFornYAQ2Yk6VYUiUSs5/+ee17eW2qfvaTN6nEbITDqJTlE8OThdjRiQ==}
@@ -1865,6 +1880,12 @@ packages:
     resolution: {integrity: sha512-dc+TJW5SVJQK/tHLKO5WjtqdXQi0VJkBrBHAqC14pcPGlVO1XT5XXv7YhXJfJD+vz6ZLtALz4DHgoj7CfSkLBw==}
     engines: {node: 20 || >=22}
 
+  lucide-vue-next@1.0.0:
+    resolution: {integrity: sha512-V6SPvx1IHTj/UY+FrIYWV5faISsPSb8BnWSFDxAtezWKvWc9ZZ40PDrdu1/Qb5vg4lHWr1hs1BAMGVGm6V1Xdg==}
+    deprecated: Package deprecated. Please use @lucide/vue instead.
+    peerDependencies:
+      vue: '>=3.0.1'
+
   luxon@3.7.2:
     resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
     engines: {node: '>=12'}
@@ -2754,6 +2775,10 @@ snapshots:
       '@floating-ui/utils': 0.2.13
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource/alfa-slab-one@5.3.1': {}
+
+  '@fontsource/fira-sans@5.3.1': {}
 
   '@hocuspocus/common@4.11.0':
     dependencies:
@@ -4551,6 +4576,10 @@ snapshots:
       highlight.js: 11.11.2
 
   lru-cache@11.6.2: {}
+
+  lucide-vue-next@1.0.0(vue@3.5.48(typescript@6.0.3)):
+    dependencies:
+      vue: 3.5.48(typescript@6.0.3)
 
   luxon@3.7.2: {}
 

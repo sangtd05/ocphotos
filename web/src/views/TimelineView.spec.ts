@@ -244,7 +244,7 @@ describe('TimelineView', () => {
     const wrapper = mountView(lib)
     await flush()
 
-    await wrapper.find('.photos-error oc-button-stub').trigger('click')
+    await wrapper.find('.photos-error .ph-btn').trigger('click')
     expect(lib.syncNow).toHaveBeenCalledWith(false)
     expect(lib.rescan).not.toHaveBeenCalled()
   })
@@ -477,7 +477,7 @@ describe('TimelineView', () => {
     const wrapper = mountView(lib)
     await flush()
 
-    await wrapper.find('oc-button-stub').trigger('click')
+    await wrapper.find('.photos-toolbar .ph-icon-btn').trigger('click')
     expect(lib.rescan).toHaveBeenCalledTimes(1)
   })
 

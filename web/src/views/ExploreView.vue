@@ -16,18 +16,18 @@
       </form>
 
       <div class="explore-links">
-        <router-link class="explore-link" to="/ocphotos/timeline">
-          <oc-icon name="image" size="small" /> <span v-text="$gettext('Photos')" />
-        </router-link>
-        <router-link class="explore-link" to="/ocphotos/memories">
-          <oc-icon name="calendar" size="small" /> <span v-text="$gettext('On this day')" />
-        </router-link>
-        <router-link class="explore-link" to="/ocphotos/map">
-          <oc-icon name="map-2" size="small" /> <span v-text="$gettext('Places')" />
-        </router-link>
-        <router-link class="explore-link" to="/ocphotos/favorites">
-          <oc-icon name="heart" size="small" /> <span v-text="$gettext('Favorites')" />
-        </router-link>
+        <button class="explore-link" type="button" @click="openView('timeline')">
+          <Image :size="16" /> <span v-text="$gettext('Photos')" />
+        </button>
+        <button class="explore-link" type="button" @click="openView('memories')">
+          <CalendarHeart :size="16" /> <span v-text="$gettext('On this day')" />
+        </button>
+        <button class="explore-link" type="button" @click="openView('map')">
+          <MapPin :size="16" /> <span v-text="$gettext('Places')" />
+        </button>
+        <button class="explore-link" type="button" @click="openView('favorites')">
+          <Heart :size="16" /> <span v-text="$gettext('Favorites')" />
+        </button>
       </div>
 
       <div v-if="loading" class="explore-note" v-text="$gettext('Searching…')" />
@@ -62,10 +62,12 @@ import { defineComponent, ref } from 'vue'
 import { usePhotoLibrary, errorMessage, Photo, ThumbTarget } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
+import { CalendarHeart, Heart, Image, MapPin } from 'lucide-vue-next'
+import { openView } from '../lib/navigation'
 
 export default defineComponent({
   name: 'ExploreView',
-  components: { ViewerOverlay, PhotoThumb },
+  components: { ViewerOverlay, PhotoThumb, CalendarHeart, Heart, Image, MapPin },
   setup() {
     const { searchAssets, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
     const query = ref('')
@@ -115,7 +117,8 @@ export default defineComponent({
       viewerList,
       viewerIndex,
       ensurePreview,
-      ensureOriginal
+      ensureOriginal,
+      openView
     }
   }
 })

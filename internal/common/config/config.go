@@ -46,6 +46,7 @@ type PhotosConfig struct {
 	ScanSpace  string
 	ScanEvery  time.Duration
 	CacheDir   string
+	DB         string
 }
 
 type LegacyUse struct {
@@ -198,6 +199,7 @@ func Load() (*Config, error) {
 		ScanRoot:  scanRootOrDefault(l.get("OCAPPS_PHOTOS_SCAN_ROOT", "SCAN_ROOT", DefaultScanRoot)),
 		ScanSpace: strings.TrimSpace(l.get("OCAPPS_PHOTOS_SCAN_SPACE", "", "")),
 		CacheDir:  l.get("OCAPPS_PHOTOS_CACHE_DIR", "", ""),
+		DB:        l.get("OCAPPS_PHOTOS_DB", "", ""),
 	}
 	var photosErrs []error
 	var usersErr error

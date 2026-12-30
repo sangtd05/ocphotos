@@ -92,9 +92,15 @@ func New(cfg *config.Config, log *slog.Logger, gv *auth.GraphValidator) (*Module
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("photos: data dir: %w", err)
 	}
-	st, err := store.Open(filepath.Join(dataDir, "memories.db"))
+	var st *store.Store
+	var err error
+	if pcfg.DB != "" {
+		st, err = store.OpenURL(pcfg.DB)
+	} else {
+		st, err = store.Open(filepath.Join(dataDir, "memories.db"))
+	}
 	if err != nil {
-		return nil, fmt.Errorf("photos: sqlite: %w", err)
+		return nil, fmt.Errorf("photos: database: %w", err)
 	}
 	// Q3: no hardcoded fallback, if there is no secret the module does not start.
 	secret, err := cred.LoadOrCreateSecret(filepath.Join(dataDir, "mediasecret"))

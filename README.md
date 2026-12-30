@@ -43,6 +43,7 @@ The extension calls the backend with the OpenCloud session bearer; the backend v
 | `OCAPPS_PHOTOS_SCAN_SPACES` | all | Comma separated drive ids or `personal`; empty scans every visible space |
 | `OCAPPS_PHOTOS_USERS` | | `user:apptoken[,...]` users scanned in background even if they never open the app |
 | `OCAPPS_PHOTOS_CACHE_DIR` | `<data>/photos/thumbs` | Thumbnail cache root |
+| `OCAPPS_PHOTOS_DB` | SQLite `<data>/photos/memories.db` | Database URL: `sqlite:///path/memories.db`, `mysql://user:pass@host:3306/photos`, `postgres://user:pass@host:5432/photos?sslmode=disable` |
 | `GOMEMLIMIT` | | Go runtime memory limit (read by the Go runtime) |
 
 Deprecated names still accepted: `OC_USER`, `OC_APP_TOKEN`, `MEMORIES_TOKEN`, `SCAN_ROOT`, `SCAN_EVERY`, `OCAPPS_PHOTOS_SCAN_SPACE`, `DATA_DIR`.

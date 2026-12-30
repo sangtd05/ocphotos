@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sangtd05/ocphotos/internal/photos/store"
 	"github.com/rwcarlsen/goexif/exif"
+	"github.com/sangtd05/ocphotos/internal/photos/store"
 )
 
 // exifWithTimes builds a synthetic EXIF carrying the timestamps and offsets

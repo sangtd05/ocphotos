@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/gen2brain/h265/heic"
+	"github.com/rwcarlsen/goexif/exif"
 	"github.com/sangtd05/ocphotos/internal/common/webdav"
 	"github.com/sangtd05/ocphotos/internal/photos/store"
-	"github.com/rwcarlsen/goexif/exif"
 )
 
 // --- in-memory EXIF TIFF construction (no binary fixtures) ---

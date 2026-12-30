@@ -68,7 +68,7 @@ type DayBucket struct {
 }
 
 type Store struct {
-	db *sql.DB
+	db *sqlDB
 }
 
 // Open opens the database with common/store.Open (unified pragmas, §5.2) and
@@ -86,8 +86,36 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &Store{db: db}
+	st := &Store{db: newSQLDB(db, dialectSQLite)}
 	if err := st.adoptOrMigrate(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return st, nil
+}
+
+func OpenURL(connStr string) (*Store, error) {
+	lower := strings.ToLower(strings.TrimSpace(connStr))
+	if lower == "" {
+		return nil, errors.New("empty database url")
+	}
+	if !strings.HasPrefix(lower, "mysql:") && !strings.HasPrefix(lower, "mariadb:") &&
+		!strings.HasPrefix(lower, "postgres:") && !strings.HasPrefix(lower, "postgresql:") {
+		path := connStr
+		for _, prefix := range []string{"sqlite3://", "sqlite://", "sqlite3:", "sqlite:"} {
+			if strings.HasPrefix(lower, prefix) {
+				path = connStr[len(prefix):]
+				break
+			}
+		}
+		return Open(path)
+	}
+	db, kind, err := openRawDB(connStr)
+	if err != nil {
+		return nil, err
+	}
+	st := &Store{db: newSQLDB(db, kind)}
+	if err := st.initDialectSchema(); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -124,14 +152,14 @@ func (s *Store) adoptOrMigrate() error {
 				}
 			}
 			// complete live schema: adoption without running SQL
-			if err := commonstore.Baseline(s.db, 1); err != nil {
+			if err := commonstore.Baseline(s.db.Raw(), 1); err != nil {
 				return err
 			}
 		default:
 			return fmt.Errorf("database not recognisable as a photos memories.db: it has %d tables but expected tables of the schema are missing (%v), it is not adopted", len(tables), expectedTables)
 		}
 	}
-	return commonstore.Migrate(s.db, migrationsFS, "migrations")
+	return commonstore.Migrate(s.db.Raw(), migrationsFS, "migrations")
 }
 
 // existingTables returns the set of user tables present.
@@ -291,13 +319,12 @@ func (s *Store) UpsertInSpace(ctx context.Context, owner, path, etag, filename, 
 	err := s.db.QueryRowContext(ctx, `SELECT id, etag, space_id, space_name, space_type FROM assets WHERE owner = ? AND path = ?`, owner, path).Scan(&id, &curETag, &curSpaceID, &curSpaceName, &curSpaceType)
 	switch {
 	case err == sql.ErrNoRows:
-		res, err := s.db.ExecContext(ctx,
+		id, err = s.insertID(ctx,
 			`INSERT INTO assets (owner, path, etag, filename, media_type, taken_at, size, space_id, space_name, space_type) VALUES (?,?,?,?,?,?,?,?,?,?)`,
 			owner, path, etag, filename, mediaType, mtime.Unix(), size, space.ID, space.Name, space.Type)
 		if err != nil {
 			return 0, false, err
 		}
-		id, _ = res.LastInsertId()
 		return id, true, nil
 	case err != nil:
 		return 0, false, err
@@ -660,7 +687,7 @@ func (s *Store) AssetByPath(ctx context.Context, owner, davPath string) (Asset, 
 func (s *Store) AssetBySpaceItem(ctx context.Context, owner, spaceID, itemPath string) (Asset, error) {
 	pattern := "%$" + likeEscape(spaceID) + "/" + likeEscape(itemPath)
 	row := s.db.QueryRowContext(ctx,
-		`SELECT `+assetCols+` FROM assets WHERE owner=? AND deleted_at IS NULL AND path LIKE ? ESCAPE '\'`,
+		`SELECT `+assetCols+` FROM assets WHERE owner=? AND deleted_at IS NULL AND path LIKE ?`+s.db.kind.escapeClause(),
 		owner, pattern)
 	return scanAsset(row)
 }
@@ -815,16 +842,16 @@ func (s *Store) OnThisDay(ctx context.Context, owner string, now time.Time, dayR
 	var conds []string
 	args := []any{owner}
 	for _, k := range sortedPairs(dayPairs(month, day, dayRange+1)) {
-		conds = append(conds, `(CAST(strftime('%m', taken_at, 'unixepoch') AS INT) = ? AND CAST(strftime('%d', taken_at, 'unixepoch') AS INT) = ?)`)
+		conds = append(conds, fmt.Sprintf(`(%s = ? AND %s = ?)`, s.db.kind.monthExpr("taken_at"), s.db.kind.dayExpr("taken_at")))
 		args = append(args, k[0], k[1])
 	}
 	args = append(args, thisYear+1)
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+assetCols+` FROM assets
+	q := `SELECT ` + assetCols + ` FROM assets
 		 WHERE owner = ? AND deleted_at IS NULL
-		   AND (`+strings.Join(conds, " OR ")+`)
-		   AND CAST(strftime('%Y', taken_at, 'unixepoch') AS INT) < ?
-		 ORDER BY taken_at DESC`, args...)
+		   AND (` + strings.Join(conds, " OR ") + `)
+		   AND ` + s.db.kind.yearExpr("taken_at") + ` < ?
+		 ORDER BY taken_at DESC`
+	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -857,12 +884,12 @@ func (s *Store) OnThisMonth(ctx context.Context, owner string, now time.Time, li
 	if next == 13 {
 		next = 1
 	}
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+assetCols+` FROM assets
+	q := `SELECT ` + assetCols + ` FROM assets
 		 WHERE owner = ? AND deleted_at IS NULL
-		   AND CAST(strftime('%m', taken_at, 'unixepoch') AS INT) IN (?, ?, ?)
-		   AND CAST(strftime('%Y', taken_at, 'unixepoch') AS INT) < ?
-		 ORDER BY taken_at DESC`, owner, prev, month, next, thisYear+1)
+		   AND ` + s.db.kind.monthExpr("taken_at") + ` IN (?, ?, ?)
+		   AND ` + s.db.kind.yearExpr("taken_at") + ` < ?
+		 ORDER BY taken_at DESC`
+	rows, err := s.db.QueryContext(ctx, q, owner, prev, month, next, thisYear+1)
 	if err != nil {
 		return nil, err
 	}
@@ -915,11 +942,7 @@ type Album struct {
 }
 
 func (s *Store) CreateAlbum(ctx context.Context, owner, name string) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO albums (owner, name) VALUES (?,?)`, owner, name)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+	return s.insertID(ctx, `INSERT INTO albums (owner, name) VALUES (?,?)`, owner, name)
 }
 
 func (s *Store) RenameAlbum(ctx context.Context, owner string, id int64, name string) error {
@@ -948,7 +971,7 @@ func (s *Store) ListAlbums(ctx context.Context, owner string) ([]Album, error) {
 		  COALESCE((SELECT aa.asset_id FROM album_assets aa JOIN assets s ON s.id=aa.asset_id
 		     WHERE aa.album_id=a.id AND s.deleted_at IS NULL
 		     ORDER BY s.taken_at DESC LIMIT 1), 0) AS cover
-		FROM albums a WHERE a.owner = ? ORDER BY a.name COLLATE NOCASE`, owner)
+		FROM albums a WHERE a.owner = ? ORDER BY lower(a.name)`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -1000,7 +1023,7 @@ func (s *Store) AlbumsOfAsset(ctx context.Context, owner string, assetID int64) 
 		SELECT a.id, a.name, a.created_at
 		FROM albums a JOIN album_assets aa ON aa.album_id = a.id
 		WHERE a.owner = ? AND aa.asset_id = ?
-		ORDER BY a.name COLLATE NOCASE`, owner, assetID)
+		ORDER BY lower(a.name)`, owner, assetID)
 	if err != nil {
 		return nil, err
 	}
@@ -1075,8 +1098,12 @@ type Place struct {
 // `decimals` decimals (~1 km with 2). It returns the cover (the most recent photo
 // of each place).
 func (s *Store) PlaceClusters(ctx context.Context, owner string, decimals int) ([]Place, error) {
+	latExpr, lonExpr := "round(lat, ?)", "round(lon, ?)"
+	if s.db.kind == dialectPostgres {
+		latExpr, lonExpr = "round(CAST(lat AS NUMERIC), ?)", "round(CAST(lon AS NUMERIC), ?)"
+	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT round(lat, ?) AS rlat, round(lon, ?) AS rlon, count(*) AS cnt
+		SELECT `+latExpr+` AS rlat, `+lonExpr+` AS rlon, count(*) AS cnt
 		FROM assets WHERE owner = ? AND deleted_at IS NULL AND lat IS NOT NULL
 		GROUP BY rlat, rlon ORDER BY cnt DESC`, decimals, decimals, owner)
 	if err != nil {
@@ -1168,7 +1195,7 @@ func (s *Store) AssetTags(ctx context.Context, owner string, assetID int64) ([]s
 	if err := s.db.QueryRowContext(ctx, `SELECT 1 FROM assets WHERE id=? AND owner=?`, assetID, owner).Scan(&one); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT tag FROM asset_tags WHERE asset_id=? ORDER BY tag COLLATE NOCASE`, assetID)
+	rows, err := s.db.QueryContext(ctx, `SELECT tag FROM asset_tags WHERE asset_id=? ORDER BY lower(tag)`, assetID)
 	if err != nil {
 		return nil, err
 	}
@@ -1230,7 +1257,7 @@ func (s *Store) SetSidecarETag(ctx context.Context, owner string, assetID int64,
 func (s *Store) ListTags(ctx context.Context, owner string) ([]Tag, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT t.tag, count(*) FROM asset_tags t JOIN assets a ON a.id=t.asset_id
-		WHERE a.owner = ? AND a.deleted_at IS NULL GROUP BY t.tag ORDER BY t.tag COLLATE NOCASE`, owner)
+		WHERE a.owner = ? AND a.deleted_at IS NULL GROUP BY t.tag ORDER BY lower(t.tag)`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -1275,12 +1302,17 @@ type FolderEntry struct {
 
 // Subfolders: direct subfolders under `base` (with the photo count, recursive).
 func (s *Store) Subfolders(ctx context.Context, owner, base string) ([]FolderEntry, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT substr(path, ?+1, instr(substr(path, ?+1), '/')-1) AS name, count(*)
-		FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND path LIKE ? || '%' AND instr(substr(path, ?+1), '/') > 0
-		GROUP BY name ORDER BY name COLLATE NOCASE`,
-		len(base), len(base), owner, base, len(base))
+	sub := fmt.Sprintf("SUBSTR(path, %d)", len(base)+1)
+	pos := s.db.kind.positionExpr(sub, "'/'")
+	q := fmt.Sprintf(`
+		SELECT name, count(*) FROM (
+			SELECT SUBSTR(path, %d, %s-1) AS name
+			FROM assets
+			WHERE owner = ? AND deleted_at IS NULL AND path LIKE ?%s AND %s > 0
+		) AS sub
+		GROUP BY name ORDER BY lower(name)`,
+		len(base)+1, pos, s.db.kind.escapeClause(), pos)
+	rows, err := s.db.QueryContext(ctx, q, owner, likeEscape(base)+"%")
 	if err != nil {
 		return nil, err
 	}
@@ -1298,9 +1330,10 @@ func (s *Store) Subfolders(ctx context.Context, owner, base string) ([]FolderEnt
 
 // FolderAssets: photos directly in `base` (without going down into subfolders).
 func (s *Store) FolderAssets(ctx context.Context, owner, base string) ([]Asset, error) {
+	esc := s.db.kind.escapeClause()
 	rows, err := s.db.QueryContext(ctx, `SELECT `+assetCols+` FROM assets
-		WHERE owner = ? AND deleted_at IS NULL AND path LIKE ? || '%' AND path NOT LIKE ? || '%/%'
-		ORDER BY taken_at DESC`, owner, base, base)
+		WHERE owner = ? AND deleted_at IS NULL AND path LIKE ?`+esc+` AND path NOT LIKE ?`+esc+`
+		ORDER BY taken_at DESC`, owner, likeEscape(base)+"%", likeEscape(base)+"%/%")
 	if err != nil {
 		return nil, err
 	}
@@ -1333,8 +1366,16 @@ func (s *Store) GetGeocode(ctx context.Context, latKey, lonKey float64) (string,
 }
 
 func (s *Store) SaveGeocode(ctx context.Context, latKey, lonKey float64, name string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO geocode (lat_key, lon_key, name, ts) VALUES (?,?,?,unixepoch())`,
-		latKey, lonKey, name)
+	var q string
+	switch s.db.kind {
+	case dialectPostgres:
+		q = `INSERT INTO geocode (lat_key, lon_key, name, ts) VALUES (?,?,?,` + s.db.kind.nowUnix() + `) ON CONFLICT (lat_key, lon_key) DO UPDATE SET name = EXCLUDED.name, ts = EXCLUDED.ts`
+	case dialectMySQL:
+		q = `INSERT INTO geocode (lat_key, lon_key, name, ts) VALUES (?,?,?,` + s.db.kind.nowUnix() + `) ON DUPLICATE KEY UPDATE name = VALUES(name), ts = VALUES(ts)`
+	default:
+		q = `INSERT OR REPLACE INTO geocode (lat_key, lon_key, name, ts) VALUES (?,?,?,unixepoch())`
+	}
+	_, err := s.db.ExecContext(ctx, q, latKey, lonKey, name)
 	return err
 }
 
@@ -1442,10 +1483,10 @@ func (s *Store) Stats(ctx context.Context, owner string) (map[string]any, error)
 	var total, favs, geo, exifPending, videos int64
 	row := s.db.QueryRowContext(ctx, `SELECT
 		count(*),
-		COALESCE(sum(is_favorite),0),
-		COALESCE(sum(lat IS NOT NULL),0),
-		COALESCE(sum(exif_done=0 AND media_type='image'),0),
-		COALESCE(sum(media_type='video'),0)
+		COALESCE(sum(CASE WHEN is_favorite=1 THEN 1 ELSE 0 END),0),
+		COALESCE(sum(CASE WHEN lat IS NOT NULL THEN 1 ELSE 0 END),0),
+		COALESCE(sum(CASE WHEN exif_done=0 AND media_type='image' THEN 1 ELSE 0 END),0),
+		COALESCE(sum(CASE WHEN media_type='video' THEN 1 ELSE 0 END),0)
 	  FROM assets WHERE owner = ? AND deleted_at IS NULL`, owner)
 	if err := row.Scan(&total, &favs, &geo, &exifPending, &videos); err != nil {
 		return nil, err

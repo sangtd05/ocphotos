@@ -13,7 +13,7 @@
           :aria-label="$gettext('Favorite')"
           @click="onFavorite"
         >
-          <oc-icon :name="current.favorite ? 'heart' : 'heart-3'" color="#fff" size="medium" />
+          <Heart :size="18" :fill="current.favorite ? 'currentColor' : 'none'" />
         </button>
         <button
           v-if="current"
@@ -21,7 +21,7 @@
           :aria-label="$gettext('Add to album')"
           @click="pickerOpen = true"
         >
-          <oc-icon name="album" color="#fff" size="medium" />
+          <Images :size="18" />
         </button>
         <button
           v-if="current"
@@ -30,7 +30,7 @@
           :aria-label="$gettext('Add tag')"
           @click="toggleTags"
         >
-          <oc-icon name="price-tag-3" color="#fff" size="medium" />
+          <Tags :size="18" />
         </button>
         <button
           v-if="current"
@@ -39,7 +39,7 @@
           :aria-label="$gettext('Details')"
           @click="detailsOpen = !detailsOpen"
         >
-          <oc-icon name="information" color="#fff" size="medium" />
+          <Info :size="18" />
         </button>
         <button
           v-if="current"
@@ -47,17 +47,17 @@
           :aria-label="$gettext('Archive')"
           @click="archive"
         >
-          <oc-icon name="archive-2" color="#fff" size="medium" />
+          <Archive :size="18" />
         </button>
         <button class="viewer-btn" :aria-label="$gettext('Download')" @click="download">
-          <oc-icon name="file-download" color="#fff" size="medium" />
+          <Download :size="18" />
         </button>
         <button
           class="viewer-btn viewer-close"
           :aria-label="$gettext('Close')"
           @click="$emit('close')"
         >
-          <oc-icon name="close" color="#fff" size="medium" />
+          <X :size="18" />
         </button>
       </div>
     </div>
@@ -130,10 +130,11 @@ import { usePhotoLibrary, errorMessage, Photo } from '../composables/usePhotoLib
 import { photoLocalDate } from '../lib/photoTime'
 import AlbumPicker from './AlbumPicker.vue'
 import PhotoDetailsPanel from './PhotoDetailsPanel.vue'
+import { Archive, Download, Heart, Images, Info, Tags, X } from 'lucide-vue-next'
 
 export default defineComponent({
   name: 'ViewerOverlay',
-  components: { AlbumPicker, PhotoDetailsPanel },
+  components: { AlbumPicker, PhotoDetailsPanel, Archive, Download, Heart, Images, Info, Tags, X },
   props: {
     photos: { type: Array as PropType<Photo[]>, required: true },
     index: { type: Number, required: true },

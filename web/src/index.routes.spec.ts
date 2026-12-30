@@ -15,8 +15,7 @@ vi.mock('vue3-gettext', () => ({
 type Route = {
   path: string
   name?: string
-  redirect?: string
-  component?: () => Promise<{ default?: unknown }>
+  component?: unknown
 }
 
 const isComponent = (value: unknown) => {
@@ -44,19 +43,23 @@ describe('route components', () => {
     routes = await loadRoutes()
   })
 
-  // the views are loaded lazily, so a renamed file or a lost default export only
-  // breaks the app in the browser. This resolves every import the way the router does
   it('resolves every lazy view to a component', async () => {
-    const lazy = routes.filter((route) => route.component)
+    const lazy = routes.filter((route) => typeof route.component === 'function')
 
-    expect(lazy).toHaveLength(13)
+    expect(lazy).toHaveLength(1)
 
     for (const route of lazy) {
-      const module = await route.component!()
+      const module = await (route.component as () => Promise<{ default?: unknown }>)()
       expect(isComponent(module.default), `route ${route.name} does not export a component`).toBe(
         true
       )
     }
+  })
+
+  it('mounts a component on the root route', () => {
+    const rootRoute = routes.find((route) => route.path === '/')
+
+    expect(isComponent(rootRoute?.component)).toBe(true)
   })
 
   it('declares unique route names', () => {
@@ -65,18 +68,6 @@ describe('route components', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 
-  // the host mounts the app under /<appId>, so the redirect carries the prefix while
-  // the route paths in this file are relative to it
-  it('redirects the root to a declared route', () => {
-    const root = routes.find((route) => route.path === '/')
-    const target = root?.redirect?.replace(/^\/[^/]+/, '')
-    const paths = routes.map((route) => route.path)
-
-    expect(root?.redirect).toBe('/ocphotos/timeline')
-    expect(paths).toContain(target)
-  })
-
-  // documents the criterion the test above relies on, so it cannot be relaxed by accident
   it('rejects modules that are not components', () => {
     expect(isComponent({})).toBe(false)
     expect(isComponent(null)).toBe(false)

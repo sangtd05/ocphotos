@@ -3,7 +3,7 @@
     <header class="details-header">
       <h2 class="details-title" v-text="$gettext('Details')" />
       <button class="details-close" :aria-label="$gettext('Close')" @click="$emit('close')">
-        <oc-icon name="close" color="#fff" size="medium" />
+        <X :size="18" />
       </button>
     </header>
 
@@ -113,6 +113,7 @@
 import { computed, defineComponent, onBeforeUnmount, PropType, ref, watch } from 'vue'
 import { usePhotoLibrary, Photo, Album } from '../composables/usePhotoLibrary'
 import { photoLocalDate } from '../lib/photoTime'
+import { X } from 'lucide-vue-next'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -124,6 +125,7 @@ function formatSize(bytes: number): string {
 }
 
 export default defineComponent({
+  components: { X },
   name: 'PhotoDetailsPanel',
   props: {
     photo: { type: Object as PropType<Photo>, required: true }

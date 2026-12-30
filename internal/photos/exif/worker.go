@@ -18,10 +18,10 @@ import (
 	"time"
 
 	"github.com/gen2brain/h265/heic"
+	"github.com/rwcarlsen/goexif/exif"
 	"github.com/sangtd05/ocphotos/internal/common/webdav"
 	"github.com/sangtd05/ocphotos/internal/photos/store"
 	"github.com/sangtd05/ocphotos/internal/photos/thumb"
-	"github.com/rwcarlsen/goexif/exif"
 	_ "golang.org/x/image/webp"
 )
 

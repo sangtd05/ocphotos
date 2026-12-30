@@ -34,7 +34,7 @@
         <h2 class="folders-subtitle" v-text="$gettext('Subfolders')" />
         <div class="folders-cards">
           <button v-for="f in folders" :key="f.path" class="folders-card" @click="go(f.path)">
-            <oc-icon name="folder" size="medium" />
+            <Folder :size="20" />
             <span class="folders-card-name" v-text="f.name" />
             <span class="folders-card-count" v-text="String(f.count)" />
           </button>
@@ -80,10 +80,11 @@ import {
 } from '../composables/usePhotoLibrary'
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
+import { Folder } from 'lucide-vue-next'
 
 export default defineComponent({
   name: 'FoldersView',
-  components: { ViewerOverlay, PhotoThumb },
+  components: { ViewerOverlay, PhotoThumb, Folder },
   setup() {
     const { fetchFolder, fetchSpaces, ensurePreview, ensureOriginal, previews } = usePhotoLibrary()
 

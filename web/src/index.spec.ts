@@ -12,6 +12,13 @@ vi.mock('vue3-gettext', () => ({
   useGettext: () => ({ $gettext: (msg: string) => msg })
 }))
 
+type Route = {
+  path: string
+  name?: string
+  meta?: Record<string, unknown>
+  component?: unknown
+}
+
 const load = async () => {
   const app = (await import('./index')).default as unknown as {
     setup: () => {
@@ -21,13 +28,7 @@ const load = async () => {
         icon: string
         extensions: Array<{ mimeType: string; routeName: string }>
       }
-      routes: Array<{
-        path: string
-        name?: string
-        redirect?: string
-        meta?: Record<string, unknown>
-      }>
-      navItems: Array<{ name: string; route: { path: string }; priority: number }>
+      routes: Route[]
       translations: Record<string, unknown>
       extensions: { value: Array<Record<string, unknown>> }
     }
@@ -44,8 +45,6 @@ describe('extension registration', () => {
     expect(appInfo.icon).toBe('image')
   })
 
-  // the host mounts app routes as `<appId>-<route name>`, so the open-with
-  // target must be the prefixed name even though the route itself is declared bare
   it('registers open-with for both images and videos against a real route', async () => {
     const { appInfo, routes } = await load()
     const routeNames = routes.map((r) => r.name)
@@ -57,12 +56,12 @@ describe('extension registration', () => {
     }
   })
 
-  it('redirects the app root to the timeline', async () => {
+  it('mounts the whole app on the root route', async () => {
     const { routes } = await load()
+    const rootRoute = routes.find((r) => r.path === '/')
 
-    expect(routes[0]).toEqual(
-      expect.objectContaining({ path: '/', redirect: '/ocphotos/timeline' })
-    )
+    expect(rootRoute?.name).toBe('photos-root')
+    expect(rootRoute?.component).toBeTruthy()
   })
 
   it('keeps the open-with route as the catch-all', async () => {
@@ -75,33 +74,12 @@ describe('extension registration', () => {
 
   it('protects every route behind the user auth context', async () => {
     const { routes } = await load()
-    const real = routes.filter((r) => !r.redirect)
 
-    expect(real.length).toBeGreaterThan(0)
-    for (const route of real) {
-      expect(route.path.startsWith('/')).toBe(true)
+    expect(routes.length).toBeGreaterThan(0)
+    for (const route of routes) {
       expect(route.meta?.authContext).toBe('user')
       expect(route.name).toMatch(/^photos-/)
     }
-  })
-
-  it('exposes a navigation entry per view, all under the app path', async () => {
-    const { navItems } = await load()
-
-    expect(navItems.map((n) => n.route.path)).toEqual([
-      '/ocphotos/timeline',
-      '/ocphotos/memories',
-      '/ocphotos/explore',
-      '/ocphotos/albums',
-      '/ocphotos/places',
-      '/ocphotos/tags',
-      '/ocphotos/duplicates',
-      '/ocphotos/archive',
-      '/ocphotos/folders',
-      '/ocphotos/map',
-      '/ocphotos/favorites',
-      '/ocphotos/settings'
-    ])
   })
 
   it('registers a single app menu item in the app switcher', async () => {

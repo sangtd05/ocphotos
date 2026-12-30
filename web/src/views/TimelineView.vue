@@ -15,9 +15,9 @@
         <option value="" v-text="$gettext('All spaces')" />
         <option v-for="s in spaces" :key="s.id" :value="s.id" v-text="`${s.name} (${s.count})`" />
       </select>
-      <oc-button appearance="raw" :aria-label="$gettext('Rescan')" @click="rescan">
-        <oc-icon name="refresh" size="small" />
-      </oc-button>
+      <button class="ph-icon-btn" :aria-label="$gettext('Rescan')" @click="rescan">
+        <RefreshCw :size="17" />
+      </button>
     </div>
 
     <!--
@@ -27,7 +27,7 @@
     -->
     <div v-if="error" class="photos-error" role="alert">
       <span class="photos-error-text" v-text="error" />
-      <oc-button appearance="raw" @click="retry">{{ $gettext('Retry') }}</oc-button>
+      <button class="ph-btn" @click="retry" v-text="$gettext('Retry')" />
     </div>
 
     <div v-if="!error && !loading && photos.length === 0" class="photos-empty">
@@ -161,6 +161,7 @@ import {
 import ViewerOverlay from '../components/ViewerOverlay.vue'
 import AlbumPicker from '../components/AlbumPicker.vue'
 import PhotoThumb from '../components/PhotoThumb.vue'
+import { RefreshCw } from 'lucide-vue-next'
 import { photoLocalDate } from '../lib/photoTime'
 
 const TARGET_H = 200
@@ -176,7 +177,7 @@ const aspect = (p: Photo) => (p.width && p.height ? p.width / p.height : 1)
 
 export default defineComponent({
   name: 'TimelineView',
-  components: { ViewerOverlay, AlbumPicker, PhotoThumb },
+  components: { ViewerOverlay, AlbumPicker, PhotoThumb, RefreshCw },
   setup() {
     const { $gettext } = useGettext()
     const {
@@ -279,10 +280,11 @@ export default defineComponent({
       const rows: RowItem[][] = []
       let row: Photo[] = []
       let arSum = 0
+      const boundedAspect = (p: Photo) => Math.min(3, Math.max(0.5, aspect(p)))
       const flush = (atTarget: boolean) => {
         const h = atTarget ? TARGET_H : Math.round((cw - (row.length - 1) * GAP) / (arSum || 1))
         const items = row.map((p) => {
-          const r = aspect(p)
+          const r = boundedAspect(p)
           const hh = Math.min(Math.max(h, 120), 320)
           return { photo: p, width: Math.round(r * hh), height: hh }
         })
@@ -292,7 +294,7 @@ export default defineComponent({
       }
       for (const p of list) {
         row.push(p)
-        arSum += aspect(p)
+        arSum += boundedAspect(p)
         const h = (cw - (row.length - 1) * GAP) / (arSum || 1)
         if (h <= TARGET_H) flush(true)
       }
@@ -504,6 +506,7 @@ export default defineComponent({
 .photos-scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 0 8px;
   scrollbar-gutter: stable;
 }
